@@ -16,6 +16,7 @@ asynchronous double-buffered staging using one CPU thread.
 | `tiled_gemv_test.c` | Synthetic Q8_0 correctness/performance application |
 | `test_runtime.c` | Host tests for numerical and scheduling behavior |
 | `tiled-gemv.dtso` | Overlay template for the project's PYNQ image |
+| `load.py` | Board loader: program bitstream, apply DTBO, insert prebuilt module |
 
 ## Host verification without a board
 
@@ -46,7 +47,7 @@ Build on PYNQ using the prepared headers for its exact running kernel:
 
 ```sh
 cd hal/tiled-gemv
-make app CROSS_COMPILE=
+make -B app CROSS_COMPILE=
 make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE=
 make overlay
 ```
@@ -62,23 +63,41 @@ software shares `tiled_gemv_regs.h` with the hardware project.
 
 ## Hardware and overlay installation
 
-Follow the HLS README to build the Vivado design. Use the matching `.bit` and
-`.hwh`, with the same basename, to program it through your existing PYNQ loader.
-Apply `build/tiled-gemv.dtbo` after programming and then load the module:
+Copy the matching Vivado exports `tiled_gemv.bit` and `tiled_gemv.hwh` to
+`hls/tiled-gemv/impl/` on the board, keeping the repository directory layout.
+After manually building the application, module and DTBO above, load once per
+clean boot from `hal/tiled-gemv`:
 
 ```sh
-sudo insmod tiled_gemv_drv.ko arena_mb=640 engines=2
+sudo /usr/local/share/pynq-venv/bin/python3 load.py --dtbo build/tiled-gemv.dtbo
 sudo dmesg | tail -20
+sudo taskset -c 0 ./build/tiled_gemv_test --rows 17 --cols 96 --iterations 3
 ```
+
+Without `--dtbo`, the loader uses the already exported
+`hls/tiled-gemv/impl/tiled_gemv.dtbo`. Other defaults are that directory's
+`tiled_gemv.bit` (with adjacent matching `.hwh`), this directory's
+`tiled_gemv_drv.ko`, `--arena-mb 640` and `--engines 2`. Override paths with
+`--bitstream`, `--dtbo`, and `--module`; default paths are independent of the
+working directory. The script does not build anything or run the application.
+It checks the module's kernel release and HWH address map, unbinds the stock
+UIO device, programs PL and applies the DTBO through PYNQ, verifies the live DT,
+then inserts the module and checks `/dev/tiled_gemv`.
 
 The overlay template expects base-DT symbols `amba` and `zynqmp_clk`. Its second
 fragment disables `/fabric@A0000000`, the generic UIO node on the project's PYNQ
 image. Omit that fragment if your base tree does not contain that path. Do not
-apply it alongside an existing dotprod/GEMV overlay claiming the same address;
-close applications and remove the old driver/overlay before programming.
+apply it alongside an existing dotprod/GEMV overlay claiming the same address.
+Stop FPGA/UIO applications and disable any old accelerator autoload service
+before a clean reboot. The loader refuses known existing accelerator modules
+or DT nodes. After a failed load, inspect `dmesg` and reboot before retrying.
+If you change the base-tree layout, adapt the loader's corresponding checks too.
 
-The 150 MHz PL clock must be configured by the loader/board setup, matching the
-hardware design. Merely adding `clocks` to a device node does not set its rate.
+PYNQ configures the PL clock from the matching HWH; the loader prints the actual
+PL0 rate and does not force 150 MHz. The current exported HWH specifies an actual
+100 MHz clock despite a requested 150 MHz setting. Use it for functional tests;
+correct the Vivado clock configuration and regenerate matching artifacts before
+benchmarking at 150 MHz. Merely adding `clocks` to a device node does not set its rate.
 The driver enables the named clock and logs the rate without retuning a shared
 PS clock. No interrupt wiring is required by this driver.
 

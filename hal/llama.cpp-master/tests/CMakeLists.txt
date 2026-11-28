@@ -366,6 +366,10 @@ endif()
 
 llama_build(test-backend-ops.cpp LINK ggml Threads::Threads)
 
+if (GGML_CPU_TILED_GEMV)
+    llama_build_and_test(test-tiled-gemv.cpp LABEL "main backend" LINK ggml)
+endif()
+
 llama_build_and_test(test-backend-tensor.cpp LINK ggml)
 llama_build_and_test(test-sleep.cpp LINK ggml)
 llama_build_and_test(test-backend-sched.cpp LINK ggml)

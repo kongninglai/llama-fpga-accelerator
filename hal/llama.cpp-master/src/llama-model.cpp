@@ -24,6 +24,9 @@
 
 #include "ggml.h"
 #include "ggml-cpp.h"
+#ifdef GGML_USE_CPU_TILED_GEMV
+#include "ggml-cpu-tiled-gemv.h"
+#endif
 
 #include <algorithm>
 #include <cassert>
@@ -1464,6 +1467,9 @@ llama_model::llama_model(const llama_model_params & params) : params(params), pi
 }
 
 llama_model::~llama_model() {
+#ifdef GGML_USE_CPU_TILED_GEMV
+    ggml_cpu_tiled_gemv_release(this);
+#endif
     for (auto * lora : loras) {
         delete lora;
     }
@@ -2206,6 +2212,14 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     load_tensors_hadamard();
+
+#ifdef GGML_USE_CPU_TILED_GEMV
+    std::vector<ggml_tensor *> tiled_gemv_weights;
+    for (const auto & item : tensors_by_name) {
+        tiled_gemv_weights.push_back(item.second);
+    }
+    ggml_cpu_tiled_gemv_prepare(this, tiled_gemv_weights.data(), tiled_gemv_weights.size());
+#endif
 
     return true;
 }
