@@ -26,8 +26,8 @@ if [[ ! $version =~ ([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
 fi
 major=${BASH_REMATCH[1]}
 minor=${BASH_REMATCH[2]}
-if (( major < 3 || (major == 3 && minor < 14) )); then
-    echo 'This llama source requires CMake >= 3.14. Set CMAKE_BIN=/path/to/newer/cmake.' >&2
+if (( major < 3 || (major == 3 && minor < 18) )); then
+    echo 'The CLI asset helper requires CMake >= 3.18. Set CMAKE_BIN=/path/to/newer/cmake.' >&2
     exit 1
 fi
 mkdir -p "$src/build-q3"
@@ -40,8 +40,11 @@ cd "$src/build-q3"
     -DGGML_CPU_GEMV_Q3=ON -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8-a \
     -DGGML_CPU_REPACK=OFF -DGGML_BACKEND_DL=OFF -DGGML_CPU_ALL_VARIANTS=OFF -DGGML_OPENMP=OFF \
     -DGGML_BLAS=OFF -DGGML_LLAMAFILE=OFF \
-    -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TESTS=ON
-# One target per invocation also works with CMake 3.14.
+    -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_COMMON=ON -DLLAMA_BUILD_TOOLS=ON \
+    -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=ON -DLLAMA_BUILD_APP=OFF \
+    -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF
+# This revision defines llama-cli inside LLAMA_BUILD_SERVER and links server libraries.
+# Web UI builds/downloads are disabled; only the explicit executable targets are built.
 for target in llama-cli llama-bench llama-perplexity test-gemv-q3; do
     "$CMAKE_BIN" --build . --target "$target" --parallel "${JOBS:-8}"
 done

@@ -46,6 +46,8 @@ The kernel tree must contain its generated ARM64 headers, matching `.config`, `M
 
 Build llama on the server with your course toolchain file:
 
+Use CMake 3.18 or newer (the CLI asset helper requires it). The script prefers `/usr/bin/cmake`; override it with `CMAKE_BIN=/path/to/cmake`. This llama revision defines `llama-cli` only when `LLAMA_BUILD_SERVER=ON`, because the CLI reuses server libraries. The script enables that option while disabling web UI builds/downloads and the unified app. It builds the listed targets and their libraries; it does not run a server.
+
 ```sh
 # From hal/gemv-q3. The clean llama tree currently has no toolchain file checked in.
 bash scripts/build_llama.sh /home/projects/gerstl/ece382m/ultra96_toolchain.cmake
