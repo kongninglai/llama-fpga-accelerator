@@ -38,7 +38,7 @@ Build the kernel module against the **running board kernel**, not the Vitis vers
 make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE=
 
 # Alternatively on the server, with the board's exact prepared kernel tree:
-make module KDIR=/path/to/prepared-linux-5.15.19-xilinx-v2022.1 \
+make module KDIR=/home/projects/gerstl/ece382m/linux-xlnx \
     ARCH=arm64 CROSS_COMPILE=/path/to/toolchain/bin/aarch64-linux-gnu-
 ```
 
