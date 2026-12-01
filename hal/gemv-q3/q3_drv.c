@@ -23,14 +23,17 @@
 
 static unsigned int max_pin_mb = 1024;
 module_param(max_pin_mb, uint, 0444);
-MODULE_PARM_DESC(max_pin_mb, "Maximum pinned model bytes per session, MiB (1..1536)");
+MODULE_PARM_DESC(max_pin_mb, "Maximum pinned or copied model bytes per session, MiB (1..1536)");
+static bool copy_fallback = true;
+module_param(copy_fallback, bool, 0444);
+MODULE_PARM_DESC(copy_fallback, "On long-term pin ENOMEM, copy weights once into owned pages");
 
 struct q3_region {
     struct page **pages;
     dma_addr_t *dma;
     __le64 *table;
     dma_addr_t table_dma;
-    unsigned int count, pinned, mapped, offset;
+    unsigned int count, pinned, owned, mapped, offset;
     u64 bytes;
 };
 struct q3_device {
@@ -53,6 +56,7 @@ static void free_region(struct q3_device *d, struct q3_region *r)
     if (r->table) dma_free_coherent(d->dev, r->count * sizeof(__le64), r->table, r->table_dma);
     for (i = 0; i < r->mapped; i++) dma_unmap_page(d->dev, r->dma[i], PAGE_SIZE, DMA_TO_DEVICE);
     if (r->pinned) unpin_user_pages(r->pages, r->pinned);
+    for (i = 0; i < r->owned; i++) __free_page(r->pages[i]);
     kvfree(r->pages);
     kvfree(r->dma);
     kfree(r);
@@ -101,6 +105,25 @@ static int probe_signature(struct q3_device *d, u32 command, u32 expected)
     if (wait_done(d, 100)) return -ETIMEDOUT;
     return readl(d->regs + Q3_STATUS) == expected ? 0 : -ENODEV;
 }
+static int copy_region_pages(struct q3_region *r, u64 address)
+{
+    u64 copied = 0;
+    unsigned int i;
+    /* Ordinary nonmovable pages; physical contiguity is not required by the IP. */
+    for (i = 0; i < r->count; i++) {
+        unsigned int offset = i ? 0 : r->offset;
+        size_t bytes = min_t(u64, PAGE_SIZE - offset, r->bytes - copied);
+        r->pages[i] = alloc_page(GFP_KERNEL | __GFP_ZERO);
+        if (!r->pages[i]) return -ENOMEM;
+        r->owned++;
+        /* ARM64 has no highmem; GFP_KERNEL pages have a direct mapping. */
+        if (copy_from_user((char *)page_address(r->pages[i]) + offset,
+                           u64_to_user_ptr(address + copied), bytes)) return -EFAULT;
+        copied += bytes;
+        cond_resched();
+    }
+    return 0;
+}
 static int register_region(struct q3_device *d, struct q3_registration *req)
 {
     struct q3_region *r;
@@ -109,6 +132,7 @@ static int register_region(struct q3_device *d, struct q3_registration *req)
     long n;
     unsigned int i;
     int rc;
+    const char *stage = "page metadata allocation";
     u64 started = ktime_get_ns();
     if (!req->bytes || req->bytes > limit || req->handle || req->pages ||
         check_add_overflow(req->address, req->bytes, &end) || end > ULONG_MAX ||
@@ -117,18 +141,32 @@ static int register_region(struct q3_device *d, struct q3_registration *req)
     charged = PAGE_ALIGN(end - base);
     if (charged > limit - d->pinned_bytes) return -ENOSPC;
     r = kzalloc(sizeof(*r), GFP_KERNEL);
-    if (!r) return -ENOMEM;
+    if (!r) {
+        dev_err(d->dev, "register: region allocation failed, bytes=%llu\n",
+                (unsigned long long)req->bytes);
+        return -ENOMEM;
+    }
     r->bytes = req->bytes;
     r->offset = req->address & ~PAGE_MASK;
     r->count = charged >> PAGE_SHIFT;
     r->pages = kvmalloc_array(r->count, sizeof(*r->pages), GFP_KERNEL | __GFP_ZERO);
     r->dma = kvmalloc_array(r->count, sizeof(*r->dma), GFP_KERNEL | __GFP_ZERO);
     if (!r->pages || !r->dma) { rc = -ENOMEM; goto fail; }
+    stage = "pin_user_pages_fast(FOLL_LONGTERM)";
     n = pin_user_pages_fast(base, r->count, FOLL_LONGTERM, r->pages);
     if (n > 0) r->pinned = n;
-    if (n != r->count) { rc = n < 0 ? n : -EFAULT; goto fail; }
+    if (n == -ENOMEM && copy_fallback) {
+        /* No successful pins on a negative return. Do not relax FOLL_LONGTERM. */
+        dev_warn_once(d->dev, "long-term pin returned ENOMEM; using one-time weight-copy fallback\n");
+        memset(r->pages, 0, r->count * sizeof(*r->pages));
+        stage = "owned weight-page allocation/copy";
+        rc = copy_region_pages(r, req->address);
+        if (rc) goto fail;
+    } else if (n != r->count) { rc = n < 0 ? n : -EFAULT; goto fail; }
+    stage = "coherent page-table allocation";
     r->table = dma_alloc_coherent(d->dev, r->count * sizeof(__le64), &r->table_dma, GFP_KERNEL);
     if (!r->table) { rc = -ENOMEM; goto fail; }
+    stage = "DMA page mapping";
     for (i = 0; i < r->count; i++) {
         r->dma[i] = dma_map_page(d->dev, r->pages[i], 0, PAGE_SIZE, DMA_TO_DEVICE);
         if (dma_mapping_error(d->dev, r->dma[i])) { rc = -EIO; goto fail; }
@@ -136,14 +174,22 @@ static int register_region(struct q3_device *d, struct q3_registration *req)
         if (r->dma[i] & (PAGE_SIZE - 1)) { rc = -EINVAL; goto fail; }
         r->table[i] = cpu_to_le64(r->dma[i]);
     }
+    stage = "registration handle allocation";
     rc = idr_alloc(&d->regions, r, 1, 513, GFP_KERNEL);
     if (rc < 0) goto fail;
     d->pinned_bytes += charged;
     req->handle = rc;
     req->pages = r->count;
     req->elapsed_ns = ktime_get_ns() - started;
+    if (r->owned)
+        dev_info(d->dev, "registered copied weights: handle=%u bytes=%llu pages=%u\n",
+                 req->handle, (unsigned long long)req->bytes, r->owned);
     return 0;
 fail:
+    dev_err(d->dev,
+            "register: %s failed, rc=%d bytes=%llu pages=%u pinned=%u owned=%u mapped=%u table_bytes=%zu\n",
+            stage, rc, (unsigned long long)req->bytes, r->count, r->pinned,
+            r->owned, r->mapped, (size_t)r->count * sizeof(__le64));
     free_region(d, r);
     return rc;
 }

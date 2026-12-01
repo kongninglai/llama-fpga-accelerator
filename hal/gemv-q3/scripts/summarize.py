@@ -22,12 +22,22 @@ def main():
     operations = defaultdict(lambda: defaultdict(float))
     reasons = defaultdict(lambda: defaultdict(int))
     tensors = []
+    tensor_profiles = set()
+    micro_cases = {}
+    has_llama_jobs = False
     for file in sorted(root.rglob('*.csv')):
         with file.open(newline='') as stream:
             reader = csv.DictReader(stream)
             columns = reader.fieldnames or []
             key = str(file.parent.relative_to(root))
             if 'wall_ns' in columns and 'weight_bytes' in columns:
+                micro = 'iteration' in columns and 'tensor' not in columns
+                case = None
+                if micro:
+                    case = dict(iterations=set(), wall_ns=0, weight_bytes=0)
+                    micro_cases[str(file.relative_to(root))] = case
+                else:
+                    has_llama_jobs = True
                 for row in reader:
                     # Exclude unsuccessful hardware transactions from throughput.
                     if int(row.get('rc', '0')) != 0:
@@ -36,7 +46,12 @@ def main():
                     totals[key]['jobs'] += 1
                     for name in ('wall_ns', 'wait_ns', 'copy_in_ns', 'program_ns', 'copy_out_ns', 'kernel_total_ns', 'weight_bytes'):
                         totals[key][name] += int(row[name])
+                    if case is not None:
+                        case['iterations'].add(row['iteration'])
+                        case['wall_ns'] += int(row['wall_ns'])
+                        case['weight_bytes'] += int(row['weight_bytes'])
             elif 'registration' in columns:
+                tensor_profiles.add(key)
                 for row in reader:
                     tensors.append((file.parent, row))
                     for name in ('register_ns', 'quant_ns', 'reference_ns', 'commit_ns', 'completed'):
@@ -48,9 +63,13 @@ def main():
                 for row in reader:
                     reasons[key][row['reason']] += int(row['count'])
     for key, t in sorted(totals.items()):
-        print(f'\n{key}: jobs={int(t["jobs"])} errors={int(t["errors"])} completed_matmuls={int(t["completed"])}')
+        counts = f'\n{key}: jobs={int(t["jobs"])} errors={int(t["errors"])}'
+        if key in tensor_profiles:
+            counts += f' completed_matmuls={int(t["completed"])}'
+        print(counts)
         for name in ('register_ns', 'quant_ns', 'wall_ns', 'copy_in_ns', 'program_ns', 'wait_ns', 'copy_out_ns', 'kernel_total_ns', 'commit_ns', 'reference_ns'):
-            print(f'  {name.removesuffix("_ns")}: {t[name] / 1e6:.3f} ms')
+            if name in t:
+                print(f'  {name.removesuffix("_ns")}: {t[name] / 1e6:.3f} ms')
         if t['wall_ns']:
             print(f'  Effective payload / ioctl wall: {t["weight_bytes"] / t["wall_ns"]:.3f} GB/s')
     for key, ops in sorted(operations.items()):
@@ -69,7 +88,17 @@ def main():
         print('\nLargest observed matrices (use these shapes for targeted q3_test runs):')
         for parent, row in sorted(tensors, key=lambda item: int(item[1]['bytes']), reverse=True)[:30]:
             print(f"  {parent.name}: {row['tensor']} {row['type']} {row['rows']}x{row['cols']} {row['registration']} completed={row['completed']}")
-    print('\nWarmup and measured graph calls are both included in profile CSVs. Stage times overlap; do not sum nested totals.')
+    if micro_cases:
+        print('\nStandalone cases: mean summed ioctl time per GEMV (all row tiles), effective payload GB/s:')
+        for name, case in sorted(micro_cases.items()):
+            calls = len(case['iterations'])
+            wall = case['wall_ns']
+            if calls and wall:
+                print(f'  {name}: {wall / calls / 1e6:.3f} ms/GEMV, {case["weight_bytes"] / wall:.3f} GB/s, {calls} iterations')
+        print('Standalone CSVs exclude warmup. Registration and validation results are in the corresponding .log files.')
+    if tensor_profiles or has_llama_jobs:
+        print('Llama profile CSVs include warmup and measured graph calls.')
+    print('Stage times overlap; do not sum nested totals. Missing measurements are omitted, not reported as zero.')
 
 
 if __name__ == '__main__':

@@ -4,6 +4,8 @@ This is the software counterpart of `hls/gemv-q3/src/gemv_q2k_u96.cpp`. It is a 
 
 The driver pins immutable model pages once, creates a 64-bit page table of DMA addresses, and retains the mappings until the session closes. Weights stay in their native Q2_K/Q3_K layouts; they are not copied into a large coherent arena. Only activation/output buffers and page tables use coherent allocations. A large CMA boot reservation is therefore not required by this design. Long-term pins still consume RAM and can fail; llama falls back for matrices it cannot register.
 
+If long-term pinning returns `ENOMEM`, the driver now defaults to a one-time copy into ordinary, noncontiguous driver-owned pages (`copy_fallback=1`). These pages use the same DMA page table and remain resident until close; there are no per-GEMV weight copies. This avoids relying on the failing user-page pin path without dropping the long-term-pin protection. It costs an extra weight-sized RAM allocation and startup copy. The ioctl ABI is unchanged, so only the module needs rebuilding. `dmesg` identifies each copied registration. Existing userspace fields labelled `pinned`/`pages` and the `max_pin_mb` budget count both pinned and copied resident pages; registration timing includes the copy. Set `copy_fallback=0` when inserting the module to diagnose the pin-only path. If either registration method fails, llama still falls back to CPU for that matrix. This workaround has not yet been validated on the board.
+
 ## Hardware/software contract
 
 - Linux ARM64, little endian, 4 KiB pages; driver targets the board's 5.15 kernel API.
@@ -67,8 +69,11 @@ Use the bitstream and same-build `.hwh` with the same basename. Start from the o
 
 ```sh
 cd /opt/llama-fpga-accelerator/hal/gemv-q3
-sudo /usr/local/share/pynq-venv/bin/python3 load.py \
-    --bitstream /opt/llama-fpga-accelerator/hls/gemv-q3/impl/design.bit \
+# Enter a root Bash shell first if not already root: sudo -i
+source /etc/profile.d/pynq_venv.sh
+source /etc/profile.d/xrt_setup.sh
+/usr/local/share/pynq-venv/bin/python3 load.py \
+    --bitstream /opt/llama-fpga-accelerator/hls/gemv-q3/impl/Ultra96_Design_wrapper.bit \
     --ip gemv_q2k_u96_0
 ls -l /dev/gemv_q3
 dmesg | tail -40
@@ -76,9 +81,11 @@ dmesg | tail -40
 
 Set `--ip` to the actual HWH instance name if different. The loader checks HWH control addressing and kernel release, programs through PYNQ, applies the DTBO, and inserts the driver. PL clock configuration comes from the HWH; the driver logs the kernel-reported rate. Inspect Vivado reports to verify it matches the intended PL clock. It does not edit `/boot`, `uEnv.txt`, bootargs, CPU frequency, or CMA configuration.
 
+Calling the venv's Python executable alone does not source XRT. Source both environment scripts in the root shell that runs the loader, without another `sudo` that may discard the environment. If `xrt_setup.sh` is absent, check for the installed XRT setup script at `/opt/xilinx/xrt/setup.sh`. Before loading, device discovery can be checked with `/usr/local/share/pynq-venv/bin/python3 -c 'from pynq import Device; print(Device.devices)'`. An empty list needs environment/FPGA-manager investigation; it does not establish a bad accelerator bitstream.
+
 ## 3. Correctness before performance
 
-Run as root, with the project-required 300 MHz CPU setting established separately:
+Run as root, with the project-required 299999 kHz (approximately 300 MHz) CPU setting established separately:
 
 ```sh
 taskset -c 0 ./build/q3_test 3 4608 1024 20 0
@@ -129,7 +136,7 @@ sudo env Q3_TOKENS=8 Q3_REPEATS=1 bash scripts/profile_board.sh \
     /path/to/llama-bench /path/model.gguf /tmp/q3-profile-short
 ```
 
-The script requires 300000 kHz on the selected CPU (`Q3_CORE=0` default), pins the inference process and inherited threads to that CPU, and sets llama to one thread. It records clock settings before/after; if a governor changes frequency mid-run, repeat under the fixed project frequency. It makes no system-setting changes. Optional perf collection needs the existing `perf` tool/permissions; failures are retained in logs. Use uninstrumented `cpu-speed`/`fpga-speed` for throughput, not validation or profile runs.
+The script requires 299999 kHz on the selected CPU (`Q3_CORE=0` default), pins the inference process and inherited threads to that CPU, and sets llama to one thread. It records clock settings before/after; if a governor changes frequency mid-run, repeat under the fixed project frequency. It makes no system-setting changes. Optional perf collection needs the existing `perf` tool/permissions; failures are retained in logs. Use uninstrumented `cpu-speed`/`fpga-speed` for throughput, not validation or profile runs.
 
 Outputs:
 

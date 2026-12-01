@@ -11,7 +11,7 @@ shift 3
 [[ ! -e "$out" ]] || { echo 'Use a new output directory' >&2; exit 1; }
 mkdir -p "$out"
 core=${Q3_CORE:-0}
-[[ $(cat "/sys/devices/system/cpu/cpu$core/cpufreq/scaling_cur_freq") == 300000 ]] || { echo 'CPU must be 300 MHz' >&2; exit 1; }
+[[ $(cat "/sys/devices/system/cpu/cpu$core/cpufreq/scaling_cur_freq") == 299999 ]] || { echo 'CPU must report 299999 kHz (approximately 300 MHz)' >&2; exit 1; }
 sha256sum "$model" > "$out/model.sha256"
 printf '%q ' "$@" > "$out/command.txt"
 printf '\n' >> "$out/command.txt"

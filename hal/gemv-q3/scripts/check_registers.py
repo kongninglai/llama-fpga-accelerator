@@ -10,9 +10,11 @@ expected = dict(PAGE_TABLE=0x10, ACTIVATION=0x20, OUTPUT=0x30, WEIGHT_OFFSET=0x4
 text = Path(sys.argv[1]).read_text()
 failed = False
 for name, address in expected.items():
-    match = re.search(r'#define\s+\w+_ADDR_' + name + r'_DATA\s+(0x[0-9a-fA-F]+|\d+)\b', text)
-    if not match or int(match[1], 0) != address:
-        print(f'FAIL: {name} needs offset {address:#x}; got {match[1] if match else "missing"}')
+    # Vitis HLS 2022.2 exports the output pointer as OUTPUT_R.
+    pattern = r'OUTPUT(?:_R)?' if name == 'OUTPUT' else name
+    matches = re.findall(r'#define\s+\w+_ADDR_' + pattern + r'_DATA\s+(0x[0-9a-fA-F]+|\d+)\b', text)
+    if not matches or any(int(value, 0) != address for value in matches):
+        print(f'FAIL: {name} needs offset {address:#x}; got {", ".join(matches) if matches else "missing"}')
         failed = True
 if failed:
     sys.exit(1)

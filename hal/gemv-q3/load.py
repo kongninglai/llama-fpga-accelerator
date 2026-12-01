@@ -75,7 +75,16 @@ def main(argv=None):
         fail('PYNQ import failed. Use sudo /usr/local/share/pynq-venv/bin/python3 load.py.')
 
     # Parse metadata before changing the hardware or unbinding stock UIO.
-    overlay = Overlay(str(args.bitstream), dtbo=str(args.dtbo), download=False)
+    try:
+        overlay = Overlay(str(args.bitstream), dtbo=str(args.dtbo), download=False)
+    except RuntimeError as exc:
+        if str(exc) != 'No Devices Found':
+            raise
+        fail('PYNQ could not discover an FPGA device; programming has not started.\n'
+             'In a root Bash shell, source /etc/profile.d/pynq_venv.sh and '
+             '/etc/profile.d/xrt_setup.sh, then rerun using the PYNQ Python '
+             'without another sudo invocation. If discovery still fails, inspect '
+             '/sys/class/fpga_manager and the XRT/zocl environment.')
     ip = overlay.ip_dict.get(args.ip, {})
     if ip.get('phys_addr') != 0xa0000000 or ip.get('addr_range') != 0x40000:
         fail('HWH must contain --ip at 0xA0000000 with a 256 KiB range.')

@@ -12,8 +12,8 @@ out=$(realpath -m "$3")
 mkdir -p "$out"
 core=${Q3_CORE:-0}
 freq=/sys/devices/system/cpu/cpu$core/cpufreq/scaling_cur_freq
-if [[ ! -r "$freq" ]] || [[ $(cat "$freq") != 300000 ]]; then
-    echo 'CPU is not reporting 300000 kHz. Set the required project frequency separately; this script does not change it.' >&2
+if [[ ! -r "$freq" ]] || [[ $(cat "$freq") != 299999 ]]; then
+    echo 'CPU is not reporting 299999 kHz. Set the required project frequency separately; this script does not change it.' >&2
     exit 1
 fi
 [[ ${Q3_TOKENS:-16} =~ ^[1-9][0-9]*$ && ${Q3_REPEATS:-3} =~ ^[1-9][0-9]*$ ]] || exit 2
@@ -36,7 +36,7 @@ snapshot "$out/before"
 sha256sum "$bench" "$model" > "$out/sha256.txt"
 "$bench" --version > "$out/version.txt" 2>&1
 "$bench" --help > "$out/bench-help.txt" 2>&1
-printf 'core=%s\nfrequency_khz=300000\ntokens=%s\nrepeats=%s\n' "$core" "${Q3_TOKENS:-16}" "${Q3_REPEATS:-3}" > "$out/settings.txt"
+printf 'core=%s\nfrequency_khz=299999\ntokens=%s\nrepeats=%s\n' "$core" "${Q3_TOKENS:-16}" "${Q3_REPEATS:-3}" > "$out/settings.txt"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 unset GGML_TILED_GEMV GGML_FPGA GGML_Q3_PROFILE GGML_Q3_VALIDATE GGML_GEMV_Q3
 common=(-m "$model" -ngl 0 -t 1 -p 0 -b 1 -ub 1 -o json --progress)
