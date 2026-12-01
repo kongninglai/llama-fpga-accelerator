@@ -1,4 +1,7 @@
 #include "llama-model.h"
+#ifdef GGML_USE_GEMV_Q3
+#include "ggml-cpu-gemv-q3.h"
+#endif
 
 #include "llama-arch.h"
 #include "llama-ext.h"
@@ -1464,6 +1467,9 @@ llama_model::llama_model(const llama_model_params & params) : params(params), pi
 }
 
 llama_model::~llama_model() {
+#ifdef GGML_USE_GEMV_Q3
+    ggml_cpu_q3_release(this);
+#endif
     for (auto * lora : loras) {
         delete lora;
     }
@@ -2206,6 +2212,11 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     load_tensors_hadamard();
+#ifdef GGML_USE_GEMV_Q3
+    std::vector<ggml_tensor *> q3_weights;
+    for (const auto & entry : tensors_by_name) { q3_weights.push_back(entry.second); }
+    ggml_cpu_q3_prepare(static_cast<const llama_model *>(this), q3_weights.data(), q3_weights.size());
+#endif
 
     return true;
 }

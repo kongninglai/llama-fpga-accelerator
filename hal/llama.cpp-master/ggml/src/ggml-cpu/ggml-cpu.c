@@ -3,6 +3,9 @@
 
 #include "ggml-backend-impl.h"
 #include "ggml-backend.h"
+#ifdef GGML_USE_GEMV_Q3
+#include "ggml-cpu-gemv-q3.h"
+#endif
 #include "traits.h"
 #include "ggml-cpu-impl.h"
 #include "ggml-impl.h"
@@ -1273,6 +1276,12 @@ void ggml_compute_forward_mul_mat(
         ggml_compute_forward_fwht(params, dst);
         return;
     }
+
+#ifdef GGML_USE_GEMV_Q3
+    if (ggml_cpu_q3_mul_mat(params, dst)) {
+        return;
+    }
+#endif
 
     // If tiled is supported, it will execute the full op here and we return
     if (ggml_compute_forward_mul_mat_tiled(params, dst)) {
@@ -3153,12 +3162,19 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
 
         // TODO: move fused-op detection into ggml_graph_plan so fusion decisions are made once at planning time
         // Try fused ops, fall back to normal compute
+#ifdef GGML_USE_GEMV_Q3
+        const uint64_t q3_profile_start = ggml_cpu_q3_profile_begin(&params);
+#endif
         const int n_fused = ggml_cpu_try_fuse_ops(cgraph, node_n, &params, cplan);
         if (n_fused > 0) {
             node_n += n_fused;
         } else {
             ggml_compute_forward(&params, node);
         }
+
+#ifdef GGML_USE_GEMV_Q3
+        ggml_cpu_q3_profile_end(q3_profile_start, node, n_fused);
+#endif
 
         if (state->ith == 0 && cplan->abort_callback &&
                 cplan->abort_callback(cplan->abort_callback_data)) {

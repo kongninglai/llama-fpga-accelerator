@@ -1,0 +1,184 @@
+# Native Q2_K/Q3_K Ultra96 HAL
+
+This is the software counterpart of `hls/gemv-q3/src/gemv_q2k_u96.cpp`. It is a new, opt-in implementation, not a reproduction of the unavailable software that produced 9.59 tok/s. Board correctness and throughput still need to be established. No local compilation or board testing was performed during implementation.
+
+The driver pins immutable model pages once, creates a 64-bit page table of DMA addresses, and retains the mappings until the session closes. Weights stay in their native Q2_K/Q3_K layouts; they are not copied into a large coherent arena. Only activation/output buffers and page tables use coherent allocations. A large CMA boot reservation is therefore not required by this design. Long-term pins still consume RAM and can fail; llama falls back for matrices it cannot register.
+
+## Hardware/software contract
+
+- Linux ARM64, little endian, 4 KiB pages; driver targets the board's 5.15 kernel API.
+- One accelerator, one process/session, single-thread inference. Device is `/dev/gemv_q3`, mode 0600. Driver module is `q3_drv.ko`.
+- AXI-Lite CTRL at `0xA0000000`, range `0x40000`. All four masters (`gmem0`, `gmem3`, `gmem2`, `gmem1`) must reach low DDR `[0, 0x80000000)` in the same DMA address domain. `gmem0`/`gmem3` are the weight readers; `gmem2` reads page tables; `gmem1` handles activations/output. This differs from the old two-engine tiled accelerator.
+- The supplied DT overlay assumes noncoherent HP connections and PL0 clock (`zynqmp_clk` 71). Do not add `dma-coherent` for these ports. If your design uses another PL clock, change the DT clock and verify the actual hardware wiring.
+- Weight pointer registers `0x90`/`0xA0` are programmed to **zero**: the page table already contains absolute DMA addresses. Probe signatures must be `0x51334B31` and `0x444D4132`.
+- Each job supports 1..64 blocks of 256 columns and 1..8192 rows. Q2_K uses 84 bytes/block; Q3_K 110; Q8_K activation 292. Larger row counts are tiled in userspace.
+- Completion is polled in the kernel. No IRQ is required. Job timeout is 2 seconds in the supplied clients; the ABI permits 1..20000 ms. A timeout retains pins and coherent memory and prevents module unloading, because DMA completion is unconfirmed. Reboot before reprogramming after a timeout.
+- Registered memory and the backing model file must remain immutable until close; no in-place model updates, training, file replacement/truncation, or reprogramming while a session is open. CPU read-only access is retained for fallback. The caller must own the weights for the session lifetime.
+- Up to 512 registrations, with a default 1024 MiB pin budget, including page rounding and overlapping pages. This is a cap, not an allocation request. `max_pin_mb=` changes it when loading the module.
+
+The implementation follows the Linux [DMA pinning API](https://www.kernel.org/doc/html/v5.15/core-api/pin_user_pages.html) and [DMA mapping API](https://www.kernel.org/doc/html/v5.15/core-api/dma-api-howto.html). Registration performs initial DMA mapping/cache maintenance; it is excluded from steady-state GEMV timings.
+
+## 1. Build manually on the server or board
+
+Standalone test, on a server with the course toolchain in PATH:
+
+```sh
+cd llama-fpga-accelerator/hal/gemv-q3
+command -v aarch64-linux-gnu-gcc
+make app CROSS_COMPILE=aarch64-linux-gnu-
+make overlay
+```
+
+If the compiler has a different prefix, supply that prefix or `APP_CC=/absolute/path/to/compiler`. The toolchain must target the board's userspace/sysroot. The loader does not compile anything.
+
+Build the kernel module against the **running board kernel**, not the Vitis version:
+
+```sh
+# On the board, using its prepared matching kernel build tree:
+make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE=
+
+# Alternatively on the server, with the board's exact prepared kernel tree:
+make module KDIR=/path/to/prepared-linux-5.15.19-xilinx-v2022.1 \
+    ARCH=arm64 CROSS_COMPILE=/path/to/toolchain/bin/aarch64-linux-gnu-
+```
+
+The kernel tree must contain its generated ARM64 headers, matching `.config`, `Module.symvers`, kernel release, and usable host tools. `modules_prepare` alone does not generate symbol versions. Do not edit vermagic or force-load a v2022.2 module on the v2022.1 kernel. Compare `modinfo -F vermagic q3_drv.ko` with board `uname -r`.
+
+Build llama on the server with your course toolchain file:
+
+```sh
+# From hal/gemv-q3. The clean llama tree currently has no toolchain file checked in.
+bash scripts/build_llama.sh /home/projects/gerstl/ece382m/ultra96_toolchain.cmake
+```
+
+Output: `../llama.cpp-master/build-q3/bin/{llama-cli,llama-bench,llama-perplexity,test-gemv-q3}`. The script enables `GGML_CPU_GEMV_Q3`, disables backend DLL loading/repacking/OpenMP, uses ARMv8-A, and builds only these targets. `BUILD_SHARED_LIBS=OFF` links project libraries statically; the executable can still depend on target libc/libstdc++. Copy these binaries, `build/q3_test`, `q3_drv.ko`, `build/gemv-q3.dtbo`, and the HAL scripts to the board. For profiling call stacks, invoke the build script with `BUILD_TYPE=RelWithDebInfo`; this keeps `-O3`, adds debug symbols and preserves frame pointers. Keep CPU/FPGA comparisons on that same binary.
+
+## 2. Verify and load the matching hardware
+
+First check the **exported IP** register header (not just the source header):
+
+```sh
+python3 scripts/check_registers.py /path/to/exported/drivers/gemv_q2k_u96_v1_0/src/xgemv_q2k_u96_hw.h
+```
+
+Use the bitstream and same-build `.hwh` with the same basename. Start from the original PYNQ base tree, with accelerator autoload disabled, no old accelerator driver, no active FPGA/UIO users, and no applied overlay. This loader deliberately does not remove existing overlays or drivers. The supplied DTBO disables the original `/fabric@A0000000` generic-uio node and creates the new device under `amba`. It requires base symbols `amba` and `zynqmp_clk`.
+
+```sh
+cd /opt/llama-fpga-accelerator/hal/gemv-q3
+sudo /usr/local/share/pynq-venv/bin/python3 load.py \
+    --bitstream /opt/llama-fpga-accelerator/hls/gemv-q3/impl/design.bit \
+    --ip gemv_q2k_u96_0
+ls -l /dev/gemv_q3
+dmesg | tail -40
+```
+
+Set `--ip` to the actual HWH instance name if different. The loader checks HWH control addressing and kernel release, programs through PYNQ, applies the DTBO, and inserts the driver. PL clock configuration comes from the HWH; the driver logs the kernel-reported rate. Inspect Vivado reports to verify it matches the intended PL clock. It does not edit `/boot`, `uEnv.txt`, bootargs, CPU frequency, or CMA configuration.
+
+## 3. Correctness before performance
+
+Run as root, with the project-required 300 MHz CPU setting established separately:
+
+```sh
+taskset -c 0 ./build/q3_test 3 4608 1024 20 0
+taskset -c 0 ./build/q3_test 2 129 1024 2 4093
+taskset -c 0 /path/to/test-gemv-q3
+bash scripts/profile_micro.sh ./build/q3_test /tmp/q3-micro-01
+```
+
+The standalone test uses an independent scalar decoder, randomized packed blocks (including signed scales and activation -128), first/final correctness checks, changed activations, an invalid-descriptor rejection, arbitrary byte offsets, and page boundaries. It emits per-job CSV and excludes its first warmup from CSV. The script sweeps row sizes, all 16 byte alignments, page crossings, maximum columns, and the 8192-row tile boundary. Add the model's observed shapes from `*.tensors.csv` to the sweep for representative performance.
+
+`test-gemv-q3` uses **llama's actual quantizer and CPU graph**, checks Q2_K/Q3_K, maximum columns, multiple tiles, changed activations with reused registrations, and multi-vector CPU fallback. It fails if an expected FPGA call silently falls back. It is a hardware-only executable, intentionally excluded from ordinary CTest. Numerical tolerance is `0.01 + 0.002 * abs(cpu)`; record maximum errors as well as pass/fail.
+
+## 4. Run llama
+
+```sh
+taskset -c 0 env GGML_GEMV_Q3=1 GGML_Q3_VALIDATE=first \
+    /path/to/llama-cli -m /path/LFM2.5-350M.i1-Q3_K_S.gguf \
+    -ngl 0 -t 1 -tb 1 -b 128 -ub 1 -c 512 -p 'Hello' -n 32
+```
+
+Use `GGML_GEMV_Q3=0` for CPU-only. A startup line reports registrations, pin footprint and PL frequency. The exit line reports attempted and successfully completed accelerated matrix calls, jobs, observed fallbacks, validations and whether acceleration stopped. With profiling disabled, normal fallback counts are not collected to avoid map updates on the CPU path.
+
+Environment variables:
+
+| Variable | Meaning |
+|---|---|
+| `GGML_GEMV_Q3=1` | Enable this implementation; default off |
+| `GGML_Q3_DEVICE=/dev/gemv_q3` | Optional device override |
+| `GGML_Q3_VALIDATE=first` | Default: compare first call per matrix against CPU |
+| `GGML_Q3_VALIDATE=all` | Compare every accelerated call; correctness runs only |
+| `GGML_Q3_VALIDATE=0` | Disable numerical comparison after correctness checks |
+| `GGML_Q3_PROFILE=/tmp/run/q3` | File prefix; parent directory must exist |
+
+Only contiguous native Q2_K/Q3_K 2D weights, a single F32/Q8_K vector, and contiguous F32 output are accelerated. Other quantization types, batched matmul, attention, convolution, unsupported shapes, repacked buffers and registration failures remain on CPU. One loaded model/session is supported at a time; additional models fall back. Registration is at model load and cleanup precedes weight storage destruction. Output is committed only after all row tiles complete. A runtime error or validation mismatch disables acceleration for the session and computes/retains a complete CPU result.
+
+No new quantization is applied to model weights. The reported **41% accuracy must be compared with CPU using the same GGUF, evaluation dataset and scoring settings**; numerical matmul tests alone do not establish task accuracy.
+
+## 5. Capture the profiling package
+
+```sh
+# Default: validation tg4, CPU/FPGA speed tg16 r3, CPU/FPGA profiles tg8 r1.
+# Each llama-bench run also has its own warmup.
+sudo env Q3_PERF=1 bash scripts/profile_board.sh \
+    /path/to/llama-bench /path/LFM2.5-350M.i1-Q3_K_S.gguf /tmp/q3-profile-01
+
+# Shorter first pass:
+sudo env Q3_TOKENS=8 Q3_REPEATS=1 bash scripts/profile_board.sh \
+    /path/to/llama-bench /path/model.gguf /tmp/q3-profile-short
+```
+
+The script requires 300000 kHz on the selected CPU (`Q3_CORE=0` default), pins the inference process and inherited threads to that CPU, and sets llama to one thread. It records clock settings before/after; if a governor changes frequency mid-run, repeat under the fixed project frequency. It makes no system-setting changes. Optional perf collection needs the existing `perf` tool/permissions; failures are retained in logs. Use uninstrumented `cpu-speed`/`fpga-speed` for throughput, not validation or profile runs.
+
+Outputs:
+
+| Data | Artifact / interpretation |
+|---|---|
+| Model/binary identity and exact settings | `sha256.txt`, `version.txt`, each `command.txt`, benchmark JSON |
+| CPU, PL clocks, memory/CMA, kernel, temperature | `before/`, `after/`; inaccessible debugfs data is recorded as an error, not guessed |
+| Real decode throughput and variance | `cpu-speed/bench.json`, `fpga-speed/bench.json` |
+| Registration coverage/cost and unsupported tensor types | `*.tensors.csv`: native bytes, pin pages, reason, registration ns, completed calls |
+| Activation quantization overhead | `quant_ns` in tensors CSV, once per matrix call |
+| Per-tile host and kernel timing | `*.jobs.csv`: tensor/call/row range, bytes, ioctl wall, input copy, register programming, polling wait, output copy, kernel total, status/error |
+| CPU fallback reasons | `*.fallback.csv`; collected for observed normal matmul hooks, not every graph operation |
+| Per-matrix total wall time | `op_calls` / `op_ns` in tensors CSV for matched CPU/FPGA profile comparison; `commit_ns` measures final userspace output copy |
+| Remaining CPU work | `*.ops.csv`: single-thread wall time grouped by op/type; `+fused` includes the entire fused group |
+| Linux CPU hotspots / cache behavior | optional `perf-*-report.txt`, `perf-*.data`, `perf-*.csv`; includes startup and warmup |
+| Quick interpretation | `summary.txt`; regenerate with `python3 scripts/summarize.py RESULTS` |
+
+Profile filenames include PID and session number to avoid model reload overwrites. CSVs cover warmup **and** measured calls; they are not divided by token count automatically. Tensors with no matmul calls can still be registered (e.g. embeddings); inspect inventory before optimizing registration policy. Operator time includes CPU reference validation, hardware wait, and CSV overhead. `run_ns`/ioctl wall includes nested kernel times, so do not sum them. `wait_ns` is a host polling interval, **not** a hardware cycle/AXI counter. Payload bytes / wall time is effective throughput, not physical DDR traffic; page-table reads, padding and other masters add traffic.
+
+If tokens/s is unchanged and calls=0, inspect registration and fallback logs before tuning HLS. If copying/staging had been the bottleneck, this design removes per-call weight copies. If wait dominates, inspect the hardware pipeline below. If CPU operators dominate after offload, use `ops.csv`/`perf` to identify them rather than increasing DMA lanes blindly.
+
+## 6. Accuracy and hardware profiling
+
+To repeat the exact evaluation that produced 41%, supply its original command (dataset/harness was not provided):
+
+```sh
+bash scripts/profile_accuracy.sh /tmp/q3-accuracy-01 /path/model.gguf -- \
+    /path/to/your-evaluator SAME_DATASET_AND_SEED_ARGUMENTS
+```
+
+The evaluator must load this modified llama binary/library, use one inference thread, inherit the Q3 environment, and expose its stderr. The wrapper runs CPU and FPGA with the same command and captures outputs; it cannot infer or change the harness's dataset, prompt template, metric, seed or model path. Keep those fixed and save the dataset version/hash and scoring results. The wrapper requires observed FPGA calls and no validation failure. Validation is enabled for correctness and must not be used for speed claims. For an additional language-model check, run `llama-perplexity` with identical text/context/seed, `-t 1 -tb 1 -ub 1`, once per mode; perplexity is not the original accuracy metric.
+
+On the HLS server:
+
+```sh
+vitis_hls -f /path/to/hal/gemv-q3/scripts/profile_hls.tcl
+# To match a 150 MHz target (only if that is the tested design's target):
+Q3_HLS_CLOCK_NS=6.666667 vitis_hls -f /path/to/hal/gemv-q3/scripts/profile_hls.tcl
+```
+
+Results are in `hls/gemv-q3/build/profile/q3_profile/solution1/`. Save `syn/report`, `sim/report`, `sim/verilog`, tool logs and the exact source revision. Inspect actual loop II/latency, inferred memory/burst behavior, resource use and Dataflow Viewer read/write blocking/FIFO occupancy for `fetch_weights`, `merge_weight_pages`, `collect_frames`, `slice_frames`, `dot_blocks` and accumulation/output. The [2022.2 Dataflow Viewer](https://docs.amd.com/r/2022.2-English/ug1399-vitis-hls/Dataflow-Viewer) needs co-simulation profiling and multiple top-level calls; the supplied script enables it and the existing testbench has multiple calls. This small testbench checks framing and arithmetic; it does **not** simulate full-model DDR contention or long-row steady state. Enlarging it also requires increasing HLS co-simulation pointer depths, not just loop counts.
+
+In Vivado, open the implementation used to produce the tested bitstream, open its block design as needed, then:
+
+```tcl
+open_run impl_1
+source /path/to/hal/gemv-q3/scripts/profile_vivado.tcl
+```
+
+Save `q3-vivado-reports/`, the matching `.bit/.hwh`, exported HLS register header, and their hashes. Timing closure at the actual clock is essential. The power report is a tool estimate unless backed by activity data; it is not board power measurement.
+
+For **actual per-port AXI traffic/stalls**, the present HLS ABI has no counters. Add AXI Performance Monitor or ILA in a separate diagnostic bitstream on both weight masters and the activation/page-table paths. Capture, per GEMV interval, read beats/bytes, transactions/burst lengths, AR stall cycles, R stall cycles, latency and simultaneous activity on both weight ports. Use the same shapes/clocks and compare diagnostic timing against the uninstrumented bitstream. Export monitor configuration plus counter units/clock/window so the data is interpretable. An ILA trace can show `ARVALID/ARREADY/ARLEN`, `RVALID/RREADY/RLAST` and job start/done; its limited capture depth is not a whole-run bandwidth measurement. There is no honest software-only substitute for these missing hardware observations.
+
+The existing merge emits at most one 128-bit beat/cycle, even though two weight readers exist. Compare achieved payload bandwidth to this **16 bytes/cycle frontend limit**, then use stall data to decide whether page fetch, AXI, framing, arithmetic or output is limiting. Do not assume two ports guarantee twice the end-to-end bandwidth.

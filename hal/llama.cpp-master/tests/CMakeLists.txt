@@ -442,3 +442,8 @@ if (TARGET gguf-model-data)
     target_link_libraries(test-export-graph-ops PRIVATE gguf-model-data)
     target_compile_definitions(test-export-graph-ops PRIVATE LLAMA_HF_FETCH)
 endif()
+
+# Hardware-only test; deliberately not registered in ordinary CTest runs.
+if (GGML_CPU_GEMV_Q3)
+    llama_build(test-gemv-q3.cpp LINK ggml)
+endif()

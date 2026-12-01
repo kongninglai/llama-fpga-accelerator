@@ -1,0 +1,23 @@
+/dts-v1/;
+/plugin/;
+/ {
+    fragment@0 {
+        target = <&amba>;
+        __overlay__ {
+            #address-cells = <2>;
+            #size-cells = <2>;
+            gemv_q3@a0000000 {
+                compatible = "ece382m,gemv-q3-1.0";
+                reg = <0 0xa0000000 0 0x40000>;
+                clocks = <&zynqmp_clk 71>;
+                clock-names = "ap_clk";
+                status = "okay";
+            };
+        };
+    };
+    /* This fragment is specific to the original Ultra96 PYNQ base tree. */
+    fragment@1 {
+        target-path = "/fabric@A0000000";
+        __overlay__ { status = "disabled"; };
+    };
+};

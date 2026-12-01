@@ -58,6 +58,16 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
         ggml-cpu/ops.cpp
         )
 
+    if (GGML_CPU_GEMV_Q3)
+        if (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR GGML_BACKEND_DL OR GGML_CPU_ALL_VARIANTS)
+            message(FATAL_ERROR "GEMV Q3 requires Linux and a single linked CPU backend")
+        endif()
+        get_filename_component(Q3_HAL "${CMAKE_CURRENT_SOURCE_DIR}/../../../gemv-q3" ABSOLUTE)
+        list(APPEND GGML_CPU_SOURCES ggml-cpu/gemv-q3.cpp "${Q3_HAL}/q3_hal.c")
+        target_include_directories(${GGML_CPU_NAME} PRIVATE "${Q3_HAL}")
+        target_compile_definitions(${GGML_CPU_NAME} PUBLIC GGML_USE_GEMV_Q3)
+    endif()
+
     target_compile_features(${GGML_CPU_NAME} PRIVATE c_std_11 cxx_std_17)
     target_include_directories(${GGML_CPU_NAME} PRIVATE . ggml-cpu)
 
