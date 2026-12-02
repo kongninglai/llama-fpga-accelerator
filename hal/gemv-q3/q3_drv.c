@@ -21,6 +21,7 @@
 #error "gemv-q3 requires a little-endian ARM64 kernel"
 #endif
 
+// Plain insmod uses the submission defaults; parameters are optional diagnostics.
 static unsigned int max_pin_mb = 1024;
 module_param(max_pin_mb, uint, 0444);
 MODULE_PARM_DESC(max_pin_mb, "Maximum pinned or copied model bytes per session, MiB (1..1536)");

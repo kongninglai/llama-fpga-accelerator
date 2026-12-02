@@ -283,7 +283,7 @@ Do not reprogram the FPGA or remove the overlay for this driver-only update.
 ```bash
 make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE= KCFLAGS=-fno-stack-protector
 sudo rmmod q3_drv
-sudo insmod ./q3_drv.ko max_pin_mb=1024 copy_fallback=1
+sudo insmod ./q3_drv.ko
 ```
 
 An optional new application regression protects the second page of a two-page
@@ -414,3 +414,19 @@ Restore the default afterward. The board profiling snapshot records module
 parameters and direct-output mode. These are hypotheses for improved throughput;
 board measurements are needed to quantify the gains. No weight formats or model
 arithmetic change, so this does not itself address a benchmark accuracy difference.
+
+## Driver installation without module arguments
+
+The autograder can install the module using only:
+
+```bash
+sudo insmod ./q3_drv.ko
+```
+
+Compiled defaults are `max_pin_mb=1024`, `copy_fallback=1`, and `cache_output=1`.
+No module arguments, environment settings or modprobe configuration are required.
+The 1024 MiB value is a registration budget, not a contiguous allocation or CMA
+requirement. The matching FPGA and device-tree overlay must already be loaded
+for the driver to bind and create `/dev/gemv_q3`. `load.py` also uses plain insmod
+unless an explicit `--max-pin-mb` override is supplied. Optional module parameters
+remain available for diagnostic comparisons.

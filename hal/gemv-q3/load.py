@@ -30,10 +30,11 @@ def main(argv=None):
                         help='bitstream; matching .hwh must be alongside it')
     parser.add_argument('--dtbo', type=Path, default=HERE / 'build/gemv-q3.dtbo')
     parser.add_argument('--module', type=Path, default=HERE / 'q3_drv.ko')
-    parser.add_argument('--max-pin-mb', type=int, default=1024)
+    parser.add_argument('--max-pin-mb', type=int, default=None,
+                        help='optional override of the driver default (1024 MiB)')
     parser.add_argument('--ip', default='gemv_q2k_u96_0')
     args = parser.parse_args(argv)
-    if not 1 <= args.max_pin_mb <= 1536:
+    if args.max_pin_mb is not None and not 1 <= args.max_pin_mb <= 1536:
         parser.error('--max-pin-mb must be between 1 and 1536')
     if os.geteuid() != 0:
         fail('Run as root using /usr/local/share/pynq-venv/bin/python3.')
@@ -129,7 +130,10 @@ def main(argv=None):
         if not (old / 'status').is_file() or (old / 'status').read_bytes().rstrip(b'\0') != b'disabled':
             fail('DTBO did not disable the stock fabric node.')
         print('PL0 clock: %.3f MHz (configured from HWH)' % Clocks.fclk0_mhz, flush=True)
-        subprocess.run(['insmod', str(args.module), 'max_pin_mb=' + str(args.max_pin_mb)], check=True)
+        module_command = ['insmod', str(args.module)]
+        if args.max_pin_mb is not None:
+            module_command.append('max_pin_mb=' + str(args.max_pin_mb))
+        subprocess.run(module_command, check=True)
         if not DEVICE.exists():
             fail('Driver did not create ' + str(DEVICE) + '. Inspect sudo dmesg | tail -40.')
     except (Exception, SystemExit):
