@@ -70,8 +70,9 @@ static void check(ggml_type type, int rows, int cols, int batch) {
 int main() {
     setenv("GGML_GEMV_Q3", "1", 1);
     setenv("GGML_Q3_VALIDATE", "all", 1);
+    setenv("GGML_Q3_Q6", "1", 1);
     ggml_cpu_init();
-    for (auto type : {GGML_TYPE_Q2_K, GGML_TYPE_Q3_K}) {
+    for (auto type : {GGML_TYPE_Q2_K, GGML_TYPE_Q3_K, GGML_TYPE_Q6_K}) {
         check(type, 129, 1024, 1);
         check(type, 8193, 256, 1);
         check(type, 9, 16384, 1);

@@ -37,6 +37,7 @@ struct q3_region {
     u64 bytes;
 };
 struct q3_device {
+    u32 formats;
     struct device *dev;
     void __iomem *regs;
     struct clk *clock;
@@ -199,9 +200,10 @@ static int run_job(struct q3_device *d, struct q3_job *j)
     u64 bytes, offset, start = ktime_get_ns(), t;
     unsigned int activation_bytes, output_bytes;
     int rc;
-    if (!r || (j->type != 2 && j->type != 3) || !j->nb || j->nb > Q3_MAX_BLOCKS ||
+    if (!r || (j->type != 2 && j->type != 3 && j->type != 6) || !j->nb || j->nb > Q3_MAX_BLOCKS ||
         !j->rows || j->rows > Q3_MAX_ROWS || !j->timeout_ms || j->timeout_ms > 20000) return -EINVAL;
-    bytes = (u64)j->nb * j->rows * (j->type == 3 ? 110 : 84);
+    if (!(d->formats & (1u << j->type))) return -EOPNOTSUPP;
+    bytes = (u64)j->nb * j->rows * (j->type == 6 ? 210 : j->type == 3 ? 110 : 84);
     if (j->weight_byte_offset > r->bytes || bytes > r->bytes - j->weight_byte_offset) return -EINVAL;
     offset = r->offset + j->weight_byte_offset;
     if (offset > U32_MAX) return -EINVAL;
@@ -223,7 +225,7 @@ static int run_job(struct q3_device *d, struct q3_job *j)
     put_address(d, Q3_WEIGHT, 0);
     put_address(d, Q3_WEIGHT_ODD, 0);
     writel((u32)offset, d->regs + Q3_OFFSET);
-    writel(j->type == 3 ? Q3_FLAG : 0, d->regs + Q3_START_BLOCK);
+    writel(j->type == 6 ? Q6_FLAG : j->type == 3 ? Q3_FLAG : 0, d->regs + Q3_START_BLOCK);
     writel(j->nb, d->regs + Q3_NB);
     writel(j->rows, d->regs + Q3_ROWS);
     dma_wmb();
@@ -258,6 +260,11 @@ static long q3_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
     mutex_lock(&d->lock);
     if (d->removed || d->poisoned) { rc = -EIO; goto out; }
     switch (cmd) {
+    case Q3_IOC_CAPS: {
+        struct q3_caps caps = {1, d->formats};
+        rc = copy_to_user(p, &caps, sizeof(caps)) ? -EFAULT : 0;
+        break;
+    }
     case Q3_IOC_INFO: {
         struct q3_info info = {Q3_ABI_VERSION, Q3_MAX_BLOCKS, Q3_MAX_ROWS, PAGE_SIZE,
                                clk_get_rate(d->clock), d->pinned_bytes};
@@ -343,6 +350,11 @@ static int q3_probe(struct platform_device *pdev)
     rc = probe_signature(d, 0xfffffffeu, Q3_DUAL_SIGNATURE);
     if (!rc) rc = probe_signature(d, 0xffffffffu, Q3_SIGNATURE);
     if (rc) goto fail;
+    d->formats = Q3_FORMATS_BASE;
+    rc = probe_signature(d, 0xfffffffdu, Q6_SIGNATURE);
+    if (rc && rc != -ENODEV) goto fail;
+    if (!rc) d->formats |= 1u << 6;
+    dev_info(d->dev, "supported formats mask=0x%x (Q6=%u)\n", d->formats, !!(d->formats & (1u << 6)));
     d->activation = dma_alloc_coherent(d->dev, Q3_ACT_BYTES, &d->activation_dma, GFP_KERNEL);
     d->output = dma_alloc_coherent(d->dev, Q3_OUT_BYTES, &d->output_dma, GFP_KERNEL);
     if (!d->activation || !d->output) { rc = -ENOMEM; goto fail; }

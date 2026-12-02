@@ -38,12 +38,12 @@ sha256sum "$bench" "$model" > "$out/sha256.txt"
 "$bench" --help > "$out/bench-help.txt" 2>&1
 printf 'core=%s\nfrequency_khz=299999\ntokens=%s\nrepeats=%s\n' "$core" "${Q3_TOKENS:-16}" "${Q3_REPEATS:-3}" > "$out/settings.txt"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-unset GGML_TILED_GEMV GGML_FPGA GGML_Q3_PROFILE GGML_Q3_VALIDATE GGML_GEMV_Q3
+unset GGML_Q3_Q6 GGML_TILED_GEMV GGML_FPGA GGML_Q3_PROFILE GGML_Q3_VALIDATE GGML_GEMV_Q3
 common=(-m "$model" -ngl 0 -t 1 -p 0 -b 1 -ub 1 -o json --progress)
 run() {
-    local name=$1 enable=$2 validate=$3 tokens=$4 repeats=$5 profile=$6
+    local name=$1 enable=$2 validate=$3 tokens=$4 repeats=$5 profile=$6 q6=${7:-1}
     mkdir -p "$out/$name"
-    local -a envs=("GGML_GEMV_Q3=$enable" "GGML_Q3_VALIDATE=$validate")
+    local -a envs=("GGML_GEMV_Q3=$enable" "GGML_Q3_VALIDATE=$validate" "GGML_Q3_Q6=$q6")
     if [[ "$profile" == 1 ]]; then envs+=("GGML_Q3_PROFILE=$out/$name/q3"); fi
     printf '%q ' taskset -c "$core" env "${envs[@]}" "$bench" "${common[@]}" -n "$tokens" -r "$repeats" > "$out/$name/command.txt"
     printf '\n' >> "$out/$name/command.txt"
@@ -59,9 +59,20 @@ run() {
 # Correctness first. Validation work is intentionally excluded from the clean speed runs.
 run validation 1 all 4 1 1
 run cpu-speed 0 0 "${Q3_TOKENS:-16}" "${Q3_REPEATS:-3}" 0
+run q23-speed 1 0 "${Q3_TOKENS:-16}" "${Q3_REPEATS:-3}" 0 0
 run fpga-speed 1 0 "${Q3_TOKENS:-16}" "${Q3_REPEATS:-3}" 0
 run cpu-profile 0 0 8 1 1
+run q23-profile 1 0 8 1 1 0
 run fpga-profile 1 0 8 1 1
+# A successful Q3 run must not hide a missing Q6 dispatch.
+python3 - "$out/fpga-profile" <<'PYCHECK'
+import csv, pathlib, sys
+rows = [r for p in pathlib.Path(sys.argv[1]).glob('*tensors.csv') for r in csv.DictReader(p.open())]
+q6 = [r for r in rows if r.get('type', '').lower() == 'q6_k']
+if not q6 or not any(int(r.get('completed', 0)) > 0 for r in q6):
+    raise SystemExit('No completed Q6 matrix: inspect tensor registration/fallback logs; this suite requires a Q6 model.')
+print('Confirmed Q6 completed matrices:', sum(int(r['completed']) for r in q6))
+PYCHECK
 if [[ ${Q3_PERF:-0} == 1 ]]; then
     if command -v perf >/dev/null; then
         for enable in 0 1; do

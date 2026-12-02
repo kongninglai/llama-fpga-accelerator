@@ -6,7 +6,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-struct q3_hal { int fd, failed; struct q3_info info; };
+struct q3_hal { int fd, failed; struct q3_info info; uint32_t formats; };
 uint64_t q3_now_ns(void);
 int q3_hal_open(struct q3_hal *, const char *device);
 void q3_hal_close(struct q3_hal *);

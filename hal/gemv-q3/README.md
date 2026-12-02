@@ -191,3 +191,71 @@ Save `q3-vivado-reports/`, the matching `.bit/.hwh`, exported HLS register heade
 For **actual per-port AXI traffic/stalls**, the present HLS ABI has no counters. Add AXI Performance Monitor or ILA in a separate diagnostic bitstream on both weight masters and the activation/page-table paths. Capture, per GEMV interval, read beats/bytes, transactions/burst lengths, AR stall cycles, R stall cycles, latency and simultaneous activity on both weight ports. Use the same shapes/clocks and compare diagnostic timing against the uninstrumented bitstream. Export monitor configuration plus counter units/clock/window so the data is interpretable. An ILA trace can show `ARVALID/ARREADY/ARLEN`, `RVALID/RREADY/RLAST` and job start/done; its limited capture depth is not a whole-run bandwidth measurement. There is no honest software-only substitute for these missing hardware observations.
 
 The existing merge emits at most one 128-bit beat/cycle, even though two weight readers exist. Compare achieved payload bandwidth to this **16 bytes/cycle frontend limit**, then use stall data to decide whether page fetch, AXI, framing, arithmetic or output is limiting. Do not assume two ports guarantee twice the end-to-end bandwidth.
+
+## Q6-capable hardware (IP 1.1)
+
+Rebuild the driver, application and llama binaries after updating these sources.
+Existing ioctl layouts remain ABI version 1; the new CAPS ioctl (0x73) returns
+version 1 and a format bitmask (bits 2, 3 and 6). New software on an older driver
+uses Q2/Q3 only. The new driver probes Q6 hardware before accepting type 6; an
+unsupported signature retains Q2/Q3, while a probe timeout fails device probing.
+Q6 registration, DMA ownership and timeout quarantine follow the existing rules.
+
+On the board, using the prepared headers for the **running** kernel:
+
+```bash
+cd /opt/llama-fpga-accelerator/hal/gemv-q3
+make app
+make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE= KCFLAGS=-fno-stack-protector
+```
+
+On the server, rebuild llama with the existing toolchain:
+
+```bash
+CMAKE_BIN=/usr/bin/cmake bash scripts/build_llama.sh /home/projects/gerstl/ece382m/ultra96_toolchain.cmake
+```
+
+Deploy the new module/binaries and matching Q6 bit/HWH. Stop applications before
+normal module unloading; never force unload a quarantined timed-out driver.
+Use the existing loader procedure. The DTBO/register addresses do not change.
+Driver logs should show `supported formats mask=0x4c (Q6=1)`.
+
+Run on one core at the required 299999 kHz CPU setting:
+
+```bash
+taskset -c 0 ./build/q3_test 6 128 1024 2 0
+taskset -c 0 ./build/q3_test 6 8193 1024 2 4095
+taskset -c 0 ./build/q3_test 6 65536 1024 2 0
+# Path depends on where the rebuilt llama binaries were deployed:
+taskset -c 0 ./llama-bins/test-gemv-q3
+Q3_ITERATIONS=2 bash scripts/profile_micro.sh ./build/q3_test /tmp/q236-micro-01
+Q3_TOKENS=8 Q3_REPEATS=1 bash scripts/profile_board.sh \
+  ./llama-bins/llama-bench /path/LFM2.5-350M.i1-Q3_K_S.gguf /tmp/q236-board-01
+```
+
+The application accepts exactly types 2, 3, 6 and up to 65536 rows, splitting at
+8192 rows. Scalar references decode native Q6 and compare first/last iterations.
+Unknown formats and out-of-range descriptors are checked without launching DMA.
+The llama integration test now requires Q6 hardware and checks CPU/FPGA numerical
+agreement, tile boundaries, activation changes, registration reuse and batch fallback.
+
+`GGML_Q3_Q6=0` disables Q6 registration/offload for comparison; default enables it
+when supported. Existing `GGML_GEMV_Q3`, device and validation variables retain
+names and behavior. Native Q6 uses Q8_K activations and no model requantization.
+Unsupported hardware/registration/layouts fall back to CPU; partial tiled results
+are not committed. Tied tensors still share a registration.
+
+The board profiling script now includes `q23-speed`/`q23-profile` (Q6 disabled)
+and `fpga-speed`/`fpga-profile` (Q6 enabled), plus CPU and all-operation validation.
+It requires a model with observed Q6 operations and checks completed Q6 matrices,
+so an old driver or failed registration cannot silently pass the comparison.
+Per-job CSVs identify type 6 and include bytes and copy/program/wait/output times;
+per-tensor CSVs include registration time, fallback reason and complete matrix counts.
+Warmup is included in profile CSVs, but startup registration is recorded separately.
+For the 65536x1024 head: 52.5 MiB resident weights and eight jobs per invocation.
+With one warmup plus eight generation calls, expect nine completed head operations
+and 72 head jobs if the model graph remains the same. Check actual PL frequency
+alongside throughput; validation runs are not speed measurements.
+
+No local compilation or hardware verification was performed for this extension.
+Run the application and integration tests before interpreting performance results.

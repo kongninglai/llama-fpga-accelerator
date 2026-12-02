@@ -9,9 +9,20 @@ static double half(const unsigned char *p) {
 }
 double q3_reference_row(const unsigned char *w, const unsigned char *y, unsigned nb, unsigned type) {
     double total = 0;
-    for (unsigned b = 0; b < nb; b++, w += type == 3 ? 110 : 84, y += 292) {
+    for (unsigned b = 0; b < nb; b++, w += type == 6 ? 210 : type == 3 ? 110 : 84, y += 292) {
         float dy;
         memcpy(&dy, y, 4);
+        if (type == 6) {
+            double d6 = half(w + 208);
+            for (unsigned i = 0; i < 256; ++i) {
+                unsigned h = i/128, quadrant = (i%128)/32, l = i%32;
+                unsigned low = (w[h*64+(quadrant%2)*32+l] >> (4*(quadrant/2))) & 15;
+                unsigned high = (w[128+h*32+l] >> (2*quadrant)) & 3;
+                int q = (int)(low | (high << 4)) - 32;
+                total += (double)dy * d6 * (int8_t)w[192+i/16] * q * (int8_t)y[4+i];
+            }
+            continue;
+        }
         double d = half(w + (type == 3 ? 108 : 80));
         double dm = type == 2 ? half(w + 82) : 0;
         for (unsigned g = 0; g < 16; g++) {
@@ -32,11 +43,11 @@ double q3_reference_row(const unsigned char *w, const unsigned char *y, unsigned
 }
 static uint32_t next(uint32_t *s) { *s = *s * 1664525u + 1013904223u; return *s; }
 void q3_fill_weights(unsigned char *w, unsigned blocks, unsigned type, uint32_t seed) {
-    unsigned stride = type == 3 ? 110 : 84;
+    unsigned stride = type == 6 ? 210 : type == 3 ? 110 : 84;
     for (unsigned b = 0; b < blocks; b++, w += stride) {
         for (unsigned i = 0; i < stride; i++) w[i] = next(&seed) >> 24;
         /* Finite exactly representable scales, including negative Q3 scales. */
-        w[stride-2] = 0; w[stride-1] = type == 3 && (b & 1) ? 0xa4 : 0x24;
+        w[stride-2] = 0; w[stride-1] = type != 2 && (b & 1) ? 0xa4 : 0x24;
         if (type == 2) { w[80] = 0; w[81] = 0x28; }
     }
 }

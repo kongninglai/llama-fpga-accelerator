@@ -24,13 +24,14 @@ int main(int argc, char **argv) {
     int rc = 1;
     size_t bytes, allocation_bytes;
     if (argc < 6 || argc > 7) {
-        fprintf(stderr, "Usage: %s TYPE(2|3) ROWS COLS ITERATIONS BYTE_OFFSET [DEVICE]\n", argv[0]); return 2;
+        fprintf(stderr, "Usage: %s TYPE(2|3|6) ROWS COLS ITERATIONS BYTE_OFFSET [DEVICE]\n", argv[0]); return 2;
     }
-    type = number(argv[1], 2, 3); rows = number(argv[2], 1, 32768);
+    type = number(argv[1], 2, 6); rows = number(argv[2], 1, 65536);
+    if (type != 2 && type != 3 && type != 6) return 2;
     cols = number(argv[3], 256, 16384); iterations = number(argv[4], 1, 10000);
     offset = number(argv[5], 0, 4095);
     if (cols % 256) { fprintf(stderr, "COLS must be divisible by 256\n"); return 2; }
-    nb = cols/256; stride = type == 3 ? 110 : 84;
+    nb = cols/256; stride = type == 6 ? 210 : type == 3 ? 110 : 84;
     bytes = (size_t)rows * nb * stride;
     allocation_bytes = (bytes + offset + 4095) & ~(size_t)4095;
     if (posix_memalign((void **)&allocation, 4096, allocation_bytes)) return 1;
@@ -42,6 +43,7 @@ int main(int argc, char **argv) {
     if (mprotect(allocation, allocation_bytes, PROT_READ)) { perror("mprotect"); goto finish; }
     rc = q3_hal_open(&h, argc == 7 ? argv[6] : NULL);
     if (rc) { fprintf(stderr, "open: %s\n", strerror(-rc)); goto finish; }
+    if (!(h.formats & (1u << type))) { fprintf(stderr, "Unsupported FPGA format %u\n", type); rc = 1; goto finish; }
     rc = q3_hal_register(&h, w, bytes, &reg);
     if (rc) { fprintf(stderr, "register: %s\n", strerror(-rc)); goto finish; }
     fprintf(stderr, "registered %zu bytes, %u pages, %.3f ms, PL %.3f MHz\n", bytes, reg.pages, reg.elapsed_ns/1e6, h.info.clock_hz/1e6);
@@ -51,6 +53,12 @@ int main(int argc, char **argv) {
     /* Use ioctl directly: a deliberate rejected descriptor must not freeze the HAL. */
     if (ioctl(h.fd, Q3_IOC_RUN, &invalid) != -1 || errno != EINVAL) {
         fprintf(stderr, "invalid descriptor was not rejected\n"); rc = 1; goto finish;
+    }
+    invalid.weight_byte_offset = 0;
+    invalid.type = 4;
+    errno = 0;
+    if (ioctl(h.fd, Q3_IOC_RUN, &invalid) != -1 || errno != EINVAL) {
+        fprintf(stderr, "Unknown format was not rejected\n"); rc = 1; goto finish;
     }
     puts("iteration,first_row,rows,cols,type,weight_bytes,wall_ns,copy_in_ns,program_ns,wait_ns,copy_out_ns,kernel_total_ns");
     for (unsigned it = 0; it <= iterations; it++) {

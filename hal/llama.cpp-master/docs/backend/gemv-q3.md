@@ -21,3 +21,12 @@ taskset -c 0 env GGML_GEMV_Q3=1 GGML_Q3_VALIDATE=first \
 The hook accelerates normal single-vector `MUL_MAT` with registered immutable native Q2_K/Q3_K CPU weights and F32/Q8_K activations. It retains CPU fallback for other cases. First-call numerical validation is on by default. Registration does not convert weights or allocate a model-sized coherent arena. Model storage must not change while registered. Only one model/session uses the device; inference must use one CPU thread.
 
 `GGML_Q3_PROFILE=/existing/directory/prefix` writes per-session tensor, job, fallback and operation CSVs. Operator timing also works with `GGML_GEMV_Q3=0`. Use the HAL `profile_board.sh` script for matched CPU/FPGA runs and keep validation/profiling out of reported throughput runs. Hardware-only `test-gemv-q3` is built with tests enabled but is not automatically run by CTest.
+
+### Native Q6 extension
+
+The backend now accepts native Q6_K when the driver advertises hardware support.
+Rebuild both the HAL module and llama; use Q6-capable IP version 1.1.
+`GGML_Q3_Q6=0` retains Q2/Q3 acceleration but leaves Q6 on the CPU for comparisons.
+An older driver or bitstream also retains CPU fallback for Q6. The existing device,
+CMake option and environment-variable names remain unchanged.
+See `hal/gemv-q3/README.md` for capability negotiation, tests and profiling commands.

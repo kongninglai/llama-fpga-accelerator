@@ -59,7 +59,7 @@ bool plain_cpu(const ggml_tensor * t) {
     return bt == ggml_backend_cpu_buffer_type() || !std::strcmp(ggml_backend_buft_name(bt), "CPU_Mapped");
 }
 std::string weight_reason(const ggml_tensor * t) {
-    if (t->type != GGML_TYPE_Q2_K && t->type != GGML_TYPE_Q3_K) return "weight_type";
+    if (t->type != GGML_TYPE_Q2_K && t->type != GGML_TYPE_Q3_K && t->type != GGML_TYPE_Q6_K) return "weight_type";
     if (!plain_cpu(t)) return "buffer_layout";
     if (!ggml_is_contiguous(t) || t->ne[2] != 1 || t->ne[3] != 1 || t->ne[0] < 256 ||
         t->ne[0] > 16384 || t->ne[0] % 256 || t->ne[1] < 1 || t->ne[1] > 1048576) return "weight_shape";
@@ -99,11 +99,13 @@ void ggml_cpu_q3_prepare(const void * owner, ggml_tensor * const * tensors, size
         s.stopped = true;
     }
     if (ggml_type_size(GGML_TYPE_Q2_K) != 84 || ggml_type_size(GGML_TYPE_Q3_K) != 110 ||
+        ggml_type_size(GGML_TYPE_Q6_K) != 210 || ggml_blck_size(GGML_TYPE_Q6_K) != 256 ||
         ggml_type_size(GGML_TYPE_Q8_K) != 292 || ggml_blck_size(GGML_TYPE_Q2_K) != 256 ||
         ggml_blck_size(GGML_TYPE_Q3_K) != 256 || ggml_blck_size(GGML_TYPE_Q8_K) != 256) {
         std::fprintf(stderr, "GEMV Q3: incompatible ggml block layout; CPU fallback\n");
         s.stopped = true;
     }
+    if (s.enabled && !s.stopped) std::fprintf(stderr, "GEMV Q3: hardware formats=0x%x Q6=%d\n", s.hal.formats, !!(s.hal.formats & (1u << 6)));
     size_t pinned = 0, registered = 0, max_rows = 0;
     for (size_t i = 0; i < count; ++i) {
         auto * t = tensors[i];
@@ -116,6 +118,8 @@ void ggml_cpu_q3_prepare(const void * owner, ggml_tensor * const * tensors, size
         if (m.reason == "eligible") {
             if (!s.enabled) m.reason = "disabled";
             else if (s.stopped) m.reason = "device_unavailable";
+            else if (t->type == GGML_TYPE_Q6_K && std::getenv("GGML_Q3_Q6") && !std::strcmp(std::getenv("GGML_Q3_Q6"), "0")) m.reason = "q6_disabled";
+            else if (t->type == GGML_TYPE_Q6_K && !(s.hal.formats & (1u << 6))) m.reason = "hardware_format";
             else {
                 rc = q3_hal_register(&s.hal, t->data, m.bytes, &m.reg);
                 if (rc) m.reason = "registration_errno_" + std::to_string(-rc);
@@ -194,7 +198,7 @@ bool ggml_cpu_q3_mul_mat(const ggml_compute_params * p, ggml_tensor * dst) {
         job.activation = reinterpret_cast<uintptr_t>(activation);
         job.output = reinterpret_cast<uintptr_t>(s.result.data() + row);
         job.weight_byte_offset = row * ggml_row_size(w->type, m.cols);
-        job.handle = m.reg.handle; job.type = w->type == GGML_TYPE_Q3_K ? 3 : 2;
+        job.handle = m.reg.handle; job.type = w->type == GGML_TYPE_Q6_K ? 6 : w->type == GGML_TYPE_Q3_K ? 3 : 2;
         job.nb = m.cols / 256; job.rows = std::min<int64_t>(Q3_MAX_ROWS, m.rows - row); job.timeout_ms = 2000;
         t = q3_now_ns();
         int rc = q3_hal_run(&s.hal, &job);

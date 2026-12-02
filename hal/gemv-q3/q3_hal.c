@@ -22,6 +22,14 @@ int q3_hal_open(struct q3_hal *h, const char *device) {
         h->info.max_blocks != Q3_MAX_BLOCKS || h->info.max_rows != Q3_MAX_ROWS) {
         q3_hal_close(h); return -EPROTO;
     }
+    struct q3_caps caps = {0};
+    if (ioctl(h->fd, Q3_IOC_CAPS, &caps) < 0) {
+        if (errno != ENOTTY) { int rc = -errno; q3_hal_close(h); return rc; }
+        h->formats = Q3_FORMATS_BASE;
+    } else {
+        if (caps.version != 1) { q3_hal_close(h); return -EPROTO; }
+        h->formats = caps.formats;
+    }
     return 0;
 }
 void q3_hal_close(struct q3_hal *h) {
@@ -37,6 +45,8 @@ int q3_hal_register(struct q3_hal *h, const void *p, size_t bytes, struct q3_reg
 int q3_hal_run(struct q3_hal *h, struct q3_job *j) {
     int rc;
     if (h->failed || h->fd < 0) return -EIO;
+    if (j->type != 2 && j->type != 3 && j->type != 6) return -EINVAL;
+    if (!(h->formats & (1u << j->type))) return -EOPNOTSUPP;
     rc = ioctl(h->fd, Q3_IOC_RUN, j) < 0 ? -errno : 0;
     if (rc) h->failed = 1;
     return rc;
