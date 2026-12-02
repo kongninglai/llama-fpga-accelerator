@@ -1,3 +1,6 @@
+# Functions below are invoked from ggml/src; capture this file's location now.
+set_property(GLOBAL PROPERTY GGML_Q3_HAL_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/gemv-q3-hal")
+
 function(ggml_add_cpu_backend_features cpu_name arch)
     # The feature detection code is compiled as a separate target so that
     # it can be built without the architecture flags
@@ -62,7 +65,12 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
         if (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR GGML_BACKEND_DL OR GGML_CPU_ALL_VARIANTS)
             message(FATAL_ERROR "GEMV Q3 requires Linux and a single linked CPU backend")
         endif()
-        set(Q3_HAL "${CMAKE_CURRENT_SOURCE_DIR}/gemv-q3-hal")
+        get_property(Q3_HAL GLOBAL PROPERTY GGML_Q3_HAL_SOURCE_DIR)
+        foreach(q3_file q3_hal.c q3_hal.h q3_abi.h)
+            if (NOT EXISTS "${Q3_HAL}/${q3_file}")
+                message(FATAL_ERROR "Missing bundled GEMV Q3 HAL file: ${Q3_HAL}/${q3_file}. Copy the complete llama.cpp-master source tree.")
+            endif()
+        endforeach()
         list(APPEND GGML_CPU_SOURCES ggml-cpu/gemv-q3.cpp "${Q3_HAL}/q3_hal.c")
         target_include_directories(${GGML_CPU_NAME} PRIVATE "${Q3_HAL}")
         target_compile_definitions(${GGML_CPU_NAME} PUBLIC GGML_USE_GEMV_Q3)
