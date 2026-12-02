@@ -24,6 +24,7 @@ if {![info exists ::env(Q3_HLS_COSIM)] || $::env(Q3_HLS_COSIM) ne "0"} {
     cosim_design -enable_dataflow_profiling -trace_level all
 }
 if {![info exists ::env(Q3_HLS_EXPORT)] || $::env(Q3_HLS_EXPORT) ne "0"} {
-    export_design -format ip_catalog
+    # A new catalog version makes an old Q2/Q3-only 1.0 IP unambiguous to upgrade.
+    export_design -format ip_catalog -version 1.1
 }
 exit
