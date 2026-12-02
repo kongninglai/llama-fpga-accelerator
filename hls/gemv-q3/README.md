@@ -185,3 +185,44 @@ then incorrectly pass the BIT filename to the XSA metadata parser, raising
 The clock conversion uses AMD's [Clocking Wizard](https://docs.amd.com/r/en-US/pg065-clk-wiz/Example-for-Dynamic-Reconfiguration-through-AXI4-Lite),
 which supports generating 200 MHz from a 100 MHz input. This design uses a static
 configuration, not its optional AXI dynamic reconfiguration interface.
+
+## Automatic 250 MHz-to-lower sweep
+
+Run on the build server with Xilinx 2022.2 tools in PATH and the Vivado GUI closed:
+
+```bash
+cd hls/gemv-q3
+tclsh run_frequency_sweep.tcl /absolute/path/to/your-project.xpr
+```
+
+Default candidates are **250, 240, 230, 220, 210, 200, 190, 180, 170, 160,
+150 MHz**, stopping at the first passing candidate. Each candidate reruns HLS
+C simulation, synthesis, RTL co-simulation and IP export at `1000/MHz` ns, then
+runs Vivado synthesis, routing, setup/hold/pulse-width checks and bitstream export.
+Each attempt has its own HLS project, unique IP catalog version, tool logs and
+hardware reports. The 100 MHz PL0 reference is retained; only the MMCM output
+and HLS scheduling target change. Keep source/scripts unchanged during a sweep.
+
+Optional arguments are output root, job count and a quoted descending frequency
+list (integer MHz, maximum 250):
+
+```bash
+tclsh run_frequency_sweep.tcl /absolute/path/to/your-project.xpr \
+    "$PWD/frequency-sweeps/try-250" 8 "250 225 200 175 150"
+```
+
+The output root must not exist. The script modifies the supplied Vivado project
+in place; preserve a separate copy first if you need to retain its current runs.
+Reports and exported artifacts from earlier standalone builds are not overwritten.
+`summary.tsv` records Vivado outcomes; `selected-build.txt` contains the successful
+hardware directory. Deploy that directory's matching bit/HWH pair and header.
+A failed routed timing check triggers the next frequency. HLS simulation failures,
+missing tools, invalid connections, resource overflow or other build errors stop
+with the relevant log path, rather than silently treating them as timing failures.
+If all candidates fail, the script exits nonzero without selecting a build.
+
+This searches the listed candidates, not the exact maximum achievable frequency.
+Higher MHz can change HLS II/resource usage, so timing closure alone does not
+prove faster tokens/s. Review II, utilization, DRC and clock constraints, then run
+board correctness and throughput tests. Nothing is automatically programmed onto
+the board. The driver clock log still reports the 100 MHz PS reference.

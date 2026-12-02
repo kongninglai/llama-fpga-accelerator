@@ -31,6 +31,33 @@ proc finished {run} {
         error "$run did not finish successfully: $status. Inspect its runme.log."
     }
 }
+proc routed_pulse_slack {report} {
+    # Vivado 2022.2 does not expose STATS.WPWS on every implementation run.
+    # Read the design-wide summary table, not a particular clock/path group.
+    set f [open $report r]
+    set text [read $f]
+    close $f
+    set in_summary 0
+    set have_header 0
+    foreach line [split $text "\n"] {
+        if {[string match {*Design Timing Summary*} $line]} {set in_summary 1}
+        if {!$in_summary} {continue}
+        if {[regexp {WNS\(ns\).*WHS\(ns\).*WPWS\(ns\)} $line]} {
+            set have_header 1
+            continue
+        }
+        if {!$have_header} {continue}
+        set row [regexp -all -inline {\S+} $line]
+        if {![llength $row] || [regexp {^[[:space:]-]+$} $line]} {continue}
+        if {[llength $row] != 12} {error "Unexpected design timing summary row in $report: $line"}
+        foreach value $row {
+            if {![string is double -strict $value]} {error "Non-numeric design timing summary in $report: $line"}
+        }
+        # WNS,TNS,setup failing/total,WHS,THS,hold failing/total,WPWS,...
+        return [lindex $row 8]
+    }
+    error "Missing design-wide pulse-width slack in $report; no export permitted"
+}
 proc choose_pl0_dividers {source_mhz requested_mhz} {
     set best_error Inf
     set best {}
@@ -279,10 +306,8 @@ foreach kind {max min} {
     }
 }
 # Setup/hold checks alone do not cover minimum clock pulse widths.
-set pulse_slack [get_property STATS.WPWS [get_runs impl_1]]
-if {![string is double -strict $pulse_slack]} {
-    error "Missing routed pulse-width slack; inspect timing-postroute.rpt before export"
-}
+set pulse_slack [routed_pulse_slack [file join $reports timing-postroute.rpt]]
+puts "Post-route worst pulse-width slack: $pulse_slack ns"
 if {$pulse_slack < 0} {
     set f [open [file join $reports timing-failed.txt] w]
     puts $f "Pulse-width slack: $pulse_slack ns"
