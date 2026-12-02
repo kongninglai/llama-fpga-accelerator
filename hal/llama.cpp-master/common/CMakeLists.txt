@@ -188,6 +188,9 @@ if (LLAMA_LLGUIDANCE)
 endif()
 
 target_link_libraries(${TARGET} PUBLIC llama Threads::Threads)
+if (GGML_CPU_GEMV_Q3)
+    target_compile_definitions(${TARGET} PUBLIC GGML_Q3_BOARD_DEFAULTS)
+endif()
 
 if (CMAKE_SYSTEM_NAME MATCHES "AIX")
     # AIX's flock() function comes from libbsd.a

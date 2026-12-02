@@ -1383,7 +1383,11 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
         params.use_jinja = false;   // disable jinja by default
         params.sampling.temp = 0.2; // lower temp by default for better quality
     } else if (ex == LLAMA_EXAMPLE_SERVER) {
+#ifdef GGML_Q3_BOARD_DEFAULTS
+        params.n_parallel = 1;
+#else
         params.n_parallel = -1;     // auto by default
+#endif
     } else if (ex == LLAMA_EXAMPLE_TOKENIZE) {
         params.parse_special = true; // parse special tokens by default, like the old tokenize tool
     } else if (ex == LLAMA_EXAMPLE_TTS) {
@@ -1391,6 +1395,14 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
         params.sampling.penalty_repeat = 1.05f;
         params.sampling.penalty_last_n = -1;
     }
+
+#ifdef GGML_Q3_BOARD_DEFAULTS
+    // Defaults only: explicit command-line/environment options still override.
+    params.cpuparams.n_threads = 1;
+    params.cpuparams_batch.n_threads = 1;
+    params.n_ubatch = 1;
+    params.n_gpu_layers = 0;
+#endif
 
     params.use_color = tty_can_use_colors();
 

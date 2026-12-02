@@ -68,7 +68,7 @@ static void check(ggml_type type, int rows, int cols, int batch) {
     ggml_free(ctx); ggml_free(wc);
 }
 int main() {
-    setenv("GGML_GEMV_Q3", "1", 1);
+    unsetenv("GGML_GEMV_Q3"); // Exercise default-on dispatch.
     setenv("GGML_Q3_VALIDATE", "all", 1);
     setenv("GGML_Q3_Q6", "1", 1);
     ggml_cpu_init();

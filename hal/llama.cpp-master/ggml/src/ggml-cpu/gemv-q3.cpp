@@ -47,7 +47,7 @@ std::atomic<bool> profiling{false};
 std::atomic<bool> active{false};
 thread_local bool reference = false;
 unsigned serial = 0;
-bool requested(const char * name) { const char * v = std::getenv(name); return v && std::strcmp(v, "0"); }
+bool requested(const char * name) { const char * v = std::getenv(name); return !v || std::strcmp(v, "0"); }
 std::string csv(const std::string & v) {
     std::string r = "\"";
     for (char c : v) { if (c == '"') r += '"'; r += c == '\n' || c == '\r' ? ' ' : c; }
@@ -81,7 +81,7 @@ void ggml_cpu_q3_prepare(const void * owner, ggml_tensor * const * tensors, size
     s.owner = owner;
     s.enabled = requested("GGML_GEMV_Q3");
     const char * validate = std::getenv("GGML_Q3_VALIDATE");
-    s.validate_first = !validate || std::strcmp(validate, "0");
+    s.validate_first = validate && std::strcmp(validate, "0");
     s.validate_all = validate && !std::strcmp(validate, "all");
     if (const char * prefix = std::getenv("GGML_Q3_PROFILE")) {
         s.prefix = std::string(prefix) + "." + std::to_string(getpid()) + "." + std::to_string(++serial);

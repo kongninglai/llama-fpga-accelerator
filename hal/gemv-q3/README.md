@@ -112,14 +112,14 @@ Environment variables:
 
 | Variable | Meaning |
 |---|---|
-| `GGML_GEMV_Q3=1` | Enable this implementation; default off |
+| `GGML_GEMV_Q3=1` | Enable this implementation; default on in accelerator builds (`0` disables) |
 | `GGML_Q3_DEVICE=/dev/gemv_q3` | Optional device override |
-| `GGML_Q3_VALIDATE=first` | Default: compare first call per matrix against CPU |
+| `GGML_Q3_VALIDATE=first` | Opt in: compare first call per matrix against CPU |
 | `GGML_Q3_VALIDATE=all` | Compare every accelerated call; correctness runs only |
-| `GGML_Q3_VALIDATE=0` | Disable numerical comparison after correctness checks |
+| `GGML_Q3_VALIDATE=0` | Disable numerical comparison (default) |
 | `GGML_Q3_PROFILE=/tmp/run/q3` | File prefix; parent directory must exist |
 
-Only contiguous native Q2_K/Q3_K 2D weights, a single F32/Q8_K vector, and contiguous F32 output are accelerated. Other quantization types, batched matmul, attention, convolution, unsupported shapes, repacked buffers and registration failures remain on CPU. One loaded model/session is supported at a time; additional models fall back. Registration is at model load and cleanup precedes weight storage destruction. Output is committed only after all row tiles complete. A runtime error or validation mismatch disables acceleration for the session and computes/retains a complete CPU result.
+Only contiguous native Q2_K/Q3_K/Q6_K 2D weights, a single F32/Q8_K vector, and contiguous F32 output are accelerated. Other quantization types, batched matmul, attention, convolution, unsupported shapes, repacked buffers and registration failures remain on CPU. One loaded model/session is supported at a time; additional models fall back. Registration is at model load and cleanup precedes weight storage destruction. Output is committed only after all row tiles complete. A runtime error or validation mismatch disables acceleration for the session and computes/retains a complete CPU result.
 
 No new quantization is applied to model weights. The reported **41% accuracy must be compared with CPU using the same GGUF, evaluation dataset and scoring settings**; numerical matmul tests alone do not establish task accuracy.
 
@@ -337,3 +337,36 @@ this newer llama-server remains to be verified. Preserve its stderr if startup
 or requests fail. Physical microbatch size 1 can reduce prompt-processing speed;
 report prompt and generation throughput separately and use identical settings
 for paired CPU/FPGA runs.
+
+## Autograder: direct llama-server, no extra runtime flags
+
+For builds made with `scripts/build_llama.sh` (`GGML_CPU_GEMV_Q3=ON`), the
+accelerator is now enabled by default, Q6 is enabled when supported, validation
+is off, and profiling remains off unless requested. Common tool defaults are one
+compute thread, one batch thread, microbatch size 1, and GPU layers 0. The server
+uses one slot by default and pins itself before creating threads to the first CPU
+in its existing allowed affinity mask (normally core 0). This includes HTTP
+threads. Explicit tool options/environment overrides remain available.
+Builds without `GGML_CPU_GEMV_Q3` retain upstream defaults.
+
+Rebuild and deploy the actual binary, not the optional wrapper:
+
+```bash
+# Build server, from hal/gemv-q3:
+CMAKE_BIN=/usr/bin/cmake bash scripts/build_llama.sh /home/projects/gerstl/ece382m/ultra96_toolchain.cmake
+# Copy ../llama.cpp-master/build-q3/bin/llama-server to the board.
+# Board, from the course benchmark directory:
+python3 benchmark.py \
+  --llama-server /opt/llama-fpga-accelerator/hal/gemv-q3/llama-bins/llama-server \
+  --model /home/lab1/models/LFM2.5-350M.i1-Q3_K_S.gguf
+```
+
+No `GGML_*` environment variables, `taskset`, wrapper or extra server flags are
+needed. The FPGA/DTBO/driver must already be loaded and the process must have
+permission to open `/dev/gemv_q3`. CPU frequency must still be configured to the
+required 299999 kHz by the board environment; the executable does not change it.
+Check startup for `enabled=1`, `validate=off`, successful registrations and the
+single-core affinity message. Unavailable hardware retains logged CPU fallback.
+Clear old exported overrides if they disable acceleration or enable validation.
+For deliberate comparisons, `GGML_GEMV_Q3=0` still disables FPGA use;
+`GGML_Q3_Q6=0` disables only Q6; `GGML_Q3_VALIDATE=all` enables numerical checks.

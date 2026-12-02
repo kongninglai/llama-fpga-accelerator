@@ -13,6 +13,11 @@
 #include "llama.h"
 #include "log.h"
 
+#if defined(GGML_Q3_BOARD_DEFAULTS) && defined(__linux__)
+#include <sched.h>
+#include <cstdio>
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <clocale>
@@ -798,6 +803,28 @@ static int server_run(common_params & params, int argc, char ** argv, server_rol
 }
 
 int llama_server(int argc, char ** argv) {
+#if defined(GGML_Q3_BOARD_DEFAULTS) && defined(__linux__)
+    // HTTP and compute threads inherit this single-core affinity.
+    cpu_set_t allowed, selected;
+    CPU_ZERO(&allowed);
+    if (sched_getaffinity(0, sizeof(allowed), &allowed) != 0) {
+        std::perror("GEMV server sched_getaffinity");
+        return 1;
+    }
+    int core = -1;
+    for (int i = 0; i < CPU_SETSIZE; ++i) {
+        if (CPU_ISSET(i, &allowed)) { core = i; break; }
+    }
+    if (core < 0) return 1;
+    CPU_ZERO(&selected);
+    CPU_SET(core, &selected);
+    if (sched_setaffinity(0, sizeof(selected), &selected) != 0) {
+        std::perror("GEMV server sched_setaffinity");
+        return 1;
+    }
+    std::fprintf(stderr, "GEMV server: pinned to CPU %d\n", core);
+#endif
+
     server_role role;
 
     std::setlocale(LC_NUMERIC, "C");

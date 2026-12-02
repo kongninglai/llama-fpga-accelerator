@@ -1,6 +1,6 @@
 # Ultra96 Q2_K/Q3_K GEMV
 
-This private-fork integration uses `hal/gemv-q3` and the native page-table accelerator in `hls/gemv-q3/src`. It is opt-in (`GGML_CPU_GEMV_Q3=ON` at build time, `GGML_GEMV_Q3=1` at runtime). Default builds and runtime remain CPU-only.
+This private-fork integration uses `hal/gemv-q3` and the native page-table accelerator in `hls/gemv-q3/src`. It is opt-in at build time (`GGML_CPU_GEMV_Q3=ON`). In that build, acceleration is enabled by default at runtime, with validation off. Builds without this option retain normal CPU behavior.
 
 See the [HAL instructions](../../../gemv-q3/README.md) for the driver, DT overlay, loader, manual cross-compilation, hardware correctness tests, profiling scripts and measurement limitations.
 
@@ -18,7 +18,7 @@ taskset -c 0 env GGML_GEMV_Q3=1 GGML_Q3_VALIDATE=first \
     -b 128 -ub 1 -c 512 -p 'Hello' -n 32
 ```
 
-The hook accelerates normal single-vector `MUL_MAT` with registered immutable native Q2_K/Q3_K CPU weights and F32/Q8_K activations. It retains CPU fallback for other cases. First-call numerical validation is on by default. Registration does not convert weights or allocate a model-sized coherent arena. Model storage must not change while registered. Only one model/session uses the device; inference must use one CPU thread.
+The hook accelerates normal single-vector `MUL_MAT` with registered immutable native Q2_K/Q3_K CPU weights and F32/Q8_K activations. It retains CPU fallback for other cases. Numerical validation is off by default; use `GGML_Q3_VALIDATE=first` or `all` to enable it. Registration does not convert weights or allocate a model-sized coherent arena. Model storage must not change while registered. Only one model/session uses the device; inference must use one CPU thread.
 
 `GGML_Q3_PROFILE=/existing/directory/prefix` writes per-session tensor, job, fallback and operation CSVs. Operator timing also works with `GGML_GEMV_Q3=0`. Use the HAL `profile_board.sh` script for matched CPU/FPGA runs and keep validation/profiling out of reported throughput runs. Hardware-only `test-gemv-q3` is built with tests enabled but is not automatically run by CTest.
 
