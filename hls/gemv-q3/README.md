@@ -167,3 +167,8 @@ alone will not offload Q6. Software must add capability detection, type 6 with
 210-byte block bounds, the new format flag, a CPU reference test, and Q6 tensor
 registration/dispatch. The 65536-by-1024 output projection requires eight
 8192-row jobs with the existing interface. Preserve CPU fallback on older IP.
+
+PYNQ deployment: keep the matching `.bit` and `.hwh` together, but keep the
+`.xsa` in a separate directory. Some PYNQ versions detect a same-name XSA and
+then incorrectly pass the BIT filename to the XSA metadata parser, raising
+`UnknownInputFileExtension`. The Vivado script now keeps the XSA in `reports/`.

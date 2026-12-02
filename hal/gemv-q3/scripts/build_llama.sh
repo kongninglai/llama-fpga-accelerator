@@ -45,6 +45,6 @@ cd "$src/build-q3"
     -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF
 # This revision defines llama-cli inside LLAMA_BUILD_SERVER and links server libraries.
 # Web UI builds/downloads are disabled; only the explicit executable targets are built.
-for target in llama-cli llama-bench llama-perplexity test-gemv-q3; do
+for target in llama-cli llama-server llama-bench llama-perplexity test-gemv-q3; do
     "$CMAKE_BIN" --build . --target "$target" --parallel "${JOBS:-8}"
 done

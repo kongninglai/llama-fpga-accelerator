@@ -26,7 +26,7 @@ module_param(max_pin_mb, uint, 0444);
 MODULE_PARM_DESC(max_pin_mb, "Maximum pinned or copied model bytes per session, MiB (1..1536)");
 static bool copy_fallback = true;
 module_param(copy_fallback, bool, 0444);
-MODULE_PARM_DESC(copy_fallback, "On long-term pin ENOMEM, copy weights once into owned pages");
+MODULE_PARM_DESC(copy_fallback, "On short pin or long-term pin ENOMEM/EFAULT, copy weights once into owned pages");
 
 struct q3_region {
     struct page **pages;
@@ -156,9 +156,16 @@ static int register_region(struct q3_device *d, struct q3_registration *req)
     stage = "pin_user_pages_fast(FOLL_LONGTERM)";
     n = pin_user_pages_fast(base, r->count, FOLL_LONGTERM, r->pages);
     if (n > 0) r->pinned = n;
-    if (n == -ENOMEM && copy_fallback) {
-        /* No successful pins on a negative return. Do not relax FOLL_LONGTERM. */
-        dev_warn_once(d->dev, "long-term pin returned ENOMEM; using one-time weight-copy fallback\n");
+    if (n != r->count && copy_fallback &&
+        (n >= 0 || n == -ENOMEM || n == -EFAULT)) {
+        /* A short positive return owns n pins. Release them before replacing
+         * the page array; free_region must later free only the owned copies.
+         * A negative return owns no pins. Keep FOLL_LONGTERM unchanged. */
+        if (r->pinned) {
+            unpin_user_pages(r->pages, r->pinned);
+            r->pinned = 0;
+        }
+        dev_warn_once(d->dev, "long-term pin incomplete; using one-time weight-copy fallback\n");
         memset(r->pages, 0, r->count * sizeof(*r->pages));
         stage = "owned weight-page allocation/copy";
         rc = copy_region_pages(r, req->address);
@@ -183,8 +190,8 @@ static int register_region(struct q3_device *d, struct q3_registration *req)
     req->pages = r->count;
     req->elapsed_ns = ktime_get_ns() - started;
     if (r->owned)
-        dev_info(d->dev, "registered copied weights: handle=%u bytes=%llu pages=%u\n",
-                 req->handle, (unsigned long long)req->bytes, r->owned);
+        dev_info(d->dev, "registered copied weights: handle=%u bytes=%llu pages=%u pin_result=%ld\n",
+                 req->handle, (unsigned long long)req->bytes, r->owned, n);
     return 0;
 fail:
     dev_err(d->dev,

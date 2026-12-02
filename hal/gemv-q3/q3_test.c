@@ -14,6 +14,36 @@ static unsigned number(const char *p, unsigned lo, unsigned hi) {
     if (!*p || *end || *p == '-' || n < lo || n > hi) { fprintf(stderr, "Invalid argument: %s\n", p); exit(2); }
     return n;
 }
+/* Optional board regression: copy fallback must not accept unreadable memory
+ * or charge a failed registration. The normal valid matrix test follows it. */
+static int check_registration_faults(struct q3_hal *h) {
+    void *memory = NULL;
+    struct q3_info before, after;
+    int result = 1;
+    if (posix_memalign(&memory, 4096, 8192)) return 1;
+    memset(memory, 0, 8192);
+    if (ioctl(h->fd, Q3_IOC_INFO, &before) < 0) goto done;
+    if (mprotect((char *)memory + 4096, 4096, PROT_NONE)) goto done;
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
+        struct q3_registration reg;
+        int rc = q3_hal_register(h, memory, 8192, &reg);
+        if (rc != -EFAULT || ioctl(h->fd, Q3_IOC_INFO, &after) < 0 ||
+            after.pinned_bytes != before.pinned_bytes) {
+            fprintf(stderr, "registration fault cleanup failed, rc=%d\n", rc);
+            goto restore;
+        }
+    }
+    result = 0;
+    fprintf(stderr, "PASS unreadable registration rejected without resident charge\n");
+restore:
+    if (mprotect((char *)memory + 4096, 4096, PROT_READ | PROT_WRITE)) {
+        /* Leave the allocation mapped for process exit if protection fails. */
+        return 1;
+    }
+done:
+    free(memory);
+    return result;
+}
 int main(int argc, char **argv) {
     struct q3_hal h = {.fd = -1};
     struct q3_registration reg;
@@ -44,6 +74,10 @@ int main(int argc, char **argv) {
     rc = q3_hal_open(&h, argc == 7 ? argv[6] : NULL);
     if (rc) { fprintf(stderr, "open: %s\n", strerror(-rc)); goto finish; }
     if (!(h.formats & (1u << type))) { fprintf(stderr, "Unsupported FPGA format %u\n", type); rc = 1; goto finish; }
+    if (getenv("Q3_TEST_REGISTRATION_FAULTS")) {
+        rc = check_registration_faults(&h);
+        if (rc) goto finish;
+    }
     rc = q3_hal_register(&h, w, bytes, &reg);
     if (rc) { fprintf(stderr, "register: %s\n", strerror(-rc)); goto finish; }
     fprintf(stderr, "registered %zu bytes, %u pages, %.3f ms, PL %.3f MHz\n", bytes, reg.pages, reg.elapsed_ns/1e6, h.info.clock_hz/1e6);

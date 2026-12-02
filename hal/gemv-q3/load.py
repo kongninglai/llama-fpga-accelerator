@@ -43,6 +43,10 @@ def main(argv=None):
     for path in (args.bitstream, args.bitstream.with_suffix('.hwh'), args.dtbo, args.module):
         if not path.is_file():
             fail('Missing file: ' + str(path) + '\nBuild/copy the artifacts first; this script does not compile them.')
+    if args.bitstream.with_suffix('.xsa').exists():
+        fail('A same-name .xsa beside the .bit can confuse this PYNQ metadata parser.\n'
+             'Move the .xsa to another directory; keep the matching .bit and .hwh together.\n'
+             'Conflicting archive: ' + str(args.bitstream.with_suffix('.xsa')))
     for name in ('fpga_drv', 'gemv_drv', 'tiled_gemv_drv', 'q3_drv'):
         if (MODULES / name).exists():
             fail(name + ' is already loaded. Reboot with accelerator autoload disabled before running this loader.')

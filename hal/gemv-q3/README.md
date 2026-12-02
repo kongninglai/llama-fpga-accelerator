@@ -4,7 +4,7 @@ This is the software counterpart of `hls/gemv-q3/src/gemv_q2k_u96.cpp`. It is a 
 
 The driver pins immutable model pages once, creates a 64-bit page table of DMA addresses, and retains the mappings until the session closes. Weights stay in their native Q2_K/Q3_K layouts; they are not copied into a large coherent arena. Only activation/output buffers and page tables use coherent allocations. A large CMA boot reservation is therefore not required by this design. Long-term pins still consume RAM and can fail; llama falls back for matrices it cannot register.
 
-If long-term pinning returns `ENOMEM`, the driver now defaults to a one-time copy into ordinary, noncontiguous driver-owned pages (`copy_fallback=1`). These pages use the same DMA page table and remain resident until close; there are no per-GEMV weight copies. This avoids relying on the failing user-page pin path without dropping the long-term-pin protection. It costs an extra weight-sized RAM allocation and startup copy. The ioctl ABI is unchanged, so only the module needs rebuilding. `dmesg` identifies each copied registration. Existing userspace fields labelled `pinned`/`pages` and the `max_pin_mb` budget count both pinned and copied resident pages; registration timing includes the copy. Set `copy_fallback=0` when inserting the module to diagnose the pin-only path. If either registration method fails, llama still falls back to CPU for that matrix. This workaround has not yet been validated on the board.
+If long-term pinning returns a short count (including zero), `ENOMEM`, or `EFAULT`, the driver now defaults to a one-time copy into ordinary, noncontiguous driver-owned pages (`copy_fallback=1`). These pages use the same DMA page table and remain resident until close; there are no per-GEMV weight copies. This avoids relying on the failing user-page pin path without dropping the long-term-pin protection. It costs an extra weight-sized RAM allocation and startup copy. The ioctl ABI is unchanged, so only the module needs rebuilding. `dmesg` identifies each copied registration. Existing userspace fields labelled `pinned`/`pages` and the `max_pin_mb` budget count both pinned and copied resident pages; registration timing includes the copy. Set `copy_fallback=0` when inserting the module to diagnose the pin-only path. If either registration method fails, llama still falls back to CPU for that matrix. The original ENOMEM copy path has passed board tests; the extension for partial pins and EFAULT still needs board verification.
 
 ## Hardware/software contract
 
@@ -101,7 +101,7 @@ The standalone test uses an independent scalar decoder, randomized packed blocks
 ## 4. Run llama
 
 ```sh
-taskset -c 0 env GGML_GEMV_Q3=1 GGML_Q3_VALIDATE=first \
+taskset -c 0 env GGML_GEMV_Q3=1 GGML_Q3_VALIDATE=0 \
     /path/to/llama-cli -m /path/LFM2.5-350M.i1-Q3_K_S.gguf \
     -ngl 0 -t 1 -tb 1 -b 128 -ub 1 -c 512 -p 'Hello' -n 32
 ```
@@ -259,3 +259,81 @@ alongside throughput; validation runs are not speed measurements.
 
 No local compilation or hardware verification was performed for this extension.
 Run the application and integration tests before interpreting performance results.
+
+PYNQ deployment: keep the matching `.bit` and `.hwh` together, but keep the
+`.xsa` in a separate directory. Some PYNQ versions detect a same-name XSA and
+then incorrectly pass the BIT filename to the XSA metadata parser, raising
+`UnknownInputFileExtension`. The Vivado script now keeps the XSA in `reports/`.
+
+## Partial-pin registration fix
+
+A short `pin_user_pages_fast` return used to be converted to EFAULT without
+trying the copy path. The driver now releases all partial pins, clears their
+count and pointer array, and copies the whole immutable region into owned pages.
+It also attempts this for ENOMEM/EFAULT. Other negative errors retain their
+original failure behavior, and `copy_fallback=0` still disables all copying.
+Copy failures free every allocated page and do not charge the resident budget.
+Successful copied registrations log `pin_result` (the original pin return).
+
+Only the kernel module must be rebuilt for the fix; no new HLS, DTBO or llama
+binary is required. With no accelerator applications running, unload the old
+module normally and insert the new module with your existing parameter values.
+Do not reprogram the FPGA or remove the overlay for this driver-only update.
+
+```bash
+make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE= KCFLAGS=-fno-stack-protector
+sudo rmmod q3_drv
+sudo insmod ./q3_drv.ko max_pin_mb=1024 copy_fallback=1
+```
+
+An optional new application regression protects the second page of a two-page
+allocation, checks registration fails with EFAULT twice without charging resident
+bytes, then runs the normal valid-matrix test. To use it, also rebuild the app:
+
+```bash
+make app
+taskset -c 0 env Q3_TEST_REGISTRATION_FAULTS=1 ./build/q3_test 6 128 1024 2 0
+```
+
+This intentionally produces failed registration diagnostics; run it separately
+from performance profiling. It checks unreadable-memory rejection and budget
+cleanup, but does not force the kernel to take a particular pinning path.
+Then rerun the model profile into a fresh output directory. Expect the previously
+failed matrices to register via copies (e.g. `pin_result=30 pages=496`) if their
+memory is readable and allocations succeed. Confirm `registration_errno_14`
+falls away and FPGA completion counts recover. Copying occurs at registration,
+not per GEMV, and its time remains recorded separately.
+
+## Course benchmark.py / llama-server
+
+The build script now also builds `llama-server`. If `build-q3` is already
+configured with this backend, build only the missing executable on the server:
+
+```bash
+/usr/bin/cmake --build ../llama.cpp-master/build-q3 --target llama-server --parallel 8
+```
+
+Copy `../llama.cpp-master/build-q3/bin/llama-server` to the board's
+`hal/gemv-q3/llama-bins/llama-server` and make it executable. Load the accelerator
+and updated driver first. Run the course suite from its extracted directory:
+
+```bash
+python3 benchmark.py \
+  --llama-server /opt/llama-fpga-accelerator/hal/gemv-q3/scripts/run_llama_server.sh \
+  --model /home/lab1/models/LFM2.5-350M.i1-Q3_K_S.gguf
+```
+
+The wrapper defaults to the adjacent `llama-bins/llama-server`, pins execution to
+core 0, checks 299999 kHz, and enforces one compute thread, one batch thread, one
+server slot and physical microbatch size 1. It enables Q6 acceleration with
+validation off by default; validate separately before performance measurements.
+Use `GGML_GEMV_Q3=0 python3 benchmark.py ...` for the CPU comparison with identical
+server settings. The benchmark process must have permission to access the device
+(default root-only). `Q3_LLAMA_SERVER` overrides the actual executable path.
+The wrapper does not change CPU frequency or start/program the FPGA.
+
+The course benchmark source is not present here: its HTTP/API compatibility with
+this newer llama-server remains to be verified. Preserve its stderr if startup
+or requests fail. Physical microbatch size 1 can reduce prompt-processing speed;
+report prompt and generation throughput separately and use identical settings
+for paired CPU/FPGA runs.

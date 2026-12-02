@@ -228,7 +228,7 @@ finished impl_1
 open_run impl_1
 
 # Export matching bit/HWH via one XSA. PYNQ requires the same file basename.
-set xsa [file join $out Ultra96_Design_wrapper.xsa]
+set xsa [file join $reports Ultra96_Design_wrapper.xsa]
 write_hw_platform -fixed -include_bit -force $xsa
 set entries [split [exec unzip -Z1 $xsa] "\n"]
 set hwh_entries [lsearch -all -inline -glob $entries *Ultra96_Design.hwh]
