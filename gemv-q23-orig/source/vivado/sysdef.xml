@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<Project Version="1" Minor="7" DIGEST="">
+	<TOOL_VERSION Version="2022.2"/>
+	<MODE Name="Post-Synthesis"/>
+	<SYSTEMINFO BOARD="avnet.com:ultra96v2:1.2" PART="xczu3eg-sbva484-1-i" ARCH="zynquplus" PACKAGE="sbva484" DEVICE="xczu3eg" SPEED="-1" LUT="70560" FF="141120" BRAM="216" DSP="360"/>
+	<PART Name="xczu3eg-sbva484-1-i">
+		<SSIT IS_SSIT="0"/>
+		<NUM_OF_SLRS Value="1"/>
+	</PART>
+	<HIERARCHY Name="Ultra96_Design_wrapper"/>
+	<File Type="HW_HANDOFF" Name="Ultra96_Design.hwh" src_db="Ultra96_Design.hwdef" DESIGN_HIERARCHY="Ultra96_Design_i" BD_TYPE="DEFAULT_BD">
+	</File>
+	<File Type="BDA" Name="Ultra96_Design.bda" src_db="Ultra96_Design.hwdef">
+	</File>
+	<File Type="PS_FSBL_INIT" Name="psu_init.c" src_db="Ultra96_Design_zynq_ultra_ps_e_0_0.hwdef">
+	</File>
+	<File Type="PS_FSBL_INIT" Name="psu_init.h" src_db="Ultra96_Design_zynq_ultra_ps_e_0_0.hwdef">
+	</File>
+	<File Type="PS_FSBL_INIT_GPL" Name="psu_init_gpl.c" src_db="Ultra96_Design_zynq_ultra_ps_e_0_0.hwdef">
+	</File>
+	<File Type="PS_FSBL_INIT_GPL" Name="psu_init_gpl.h" src_db="Ultra96_Design_zynq_ultra_ps_e_0_0.hwdef">
+	</File>
+	<File Type="PS_INIT_HELP" Name="psu_init.html" src_db="Ultra96_Design_zynq_ultra_ps_e_0_0.hwdef">
+	</File>
+	<File Type="PS_XMD_INIT" Name="psu_init.tcl" src_db="Ultra96_Design_zynq_ultra_ps_e_0_0.hwdef">
+	</File>
+	<File Type="HW_HANDOFF" Name="Ultra96_Design_axi_smc_hp3_0.hwh" src_db="Ultra96_Design_axi_smc_hp3_0.hwdef" DESIGN_HIERARCHY="Ultra96_Design_i/axi_smc_hp3/inst" BD_TYPE="SCOPED_BD">
+	</File>
+	<File Type="HW_HANDOFF" Name="Ultra96_Design_axi_smc_hp1_0.hwh" src_db="Ultra96_Design_axi_smc_hp1_0.hwdef" DESIGN_HIERARCHY="Ultra96_Design_i/axi_smc_hp1/inst" BD_TYPE="SCOPED_BD">
+	</File>
+	<File Type="HW_HANDOFF" Name="Ultra96_Design_axi_smc_hp0_0.hwh" src_db="Ultra96_Design_axi_smc_hp0_0.hwdef" DESIGN_HIERARCHY="Ultra96_Design_i/axi_smc_hp0/inst" BD_TYPE="SCOPED_BD">
+	</File>
+	<File Type="BIT" Name="Ultra96_Design_wrapper.bit" src_db="temp.hdf">
+	</File>
+	<File Type="AIE_PRIMITIVE" Name="aie_primitive.json" src_db="temp.hdf">
+	</File>
+	<DRIVERS>
+		<DRIVER IP_VLNV="xilinx.com:hls:gemv_q2k_u96:1.0">
+			<File PATH="drivers/gemv_q2k_u96_v1_0/data/gemv_q2k_u96.mdd"/>
+			<File PATH="drivers/gemv_q2k_u96_v1_0/data/gemv_q2k_u96.tcl"/>
+			<File PATH="drivers/gemv_q2k_u96_v1_0/src/Makefile"/>
+			<File PATH="drivers/gemv_q2k_u96_v1_0/src/xgemv_q2k_u96.c"/>
+			<File PATH="drivers/gemv_q2k_u96_v1_0/src/xgemv_q2k_u96.h"/>
+			<File PATH="drivers/gemv_q2k_u96_v1_0/src/xgemv_q2k_u96_hw.h"/>
+			<File PATH="drivers/gemv_q2k_u96_v1_0/src/xgemv_q2k_u96_linux.c"/>
+			<File PATH="drivers/gemv_q2k_u96_v1_0/src/xgemv_q2k_u96_sinit.c"/>
+		</DRIVER>
+	</DRIVERS>
+	<USEDRESOURCES LUT="30195" FF="38837" BRAM="66" DSP="195"/>
+</Project>
+

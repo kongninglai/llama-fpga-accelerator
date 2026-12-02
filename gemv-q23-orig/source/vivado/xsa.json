@@ -1,0 +1,100 @@
+{
+    "versionMajor": "0",
+    "versionMinor": "0",
+    "usesPR": "false",
+    "platformState": "pre_synth",
+    "topModuleName": "Ultra96_Design_wrapper",
+    "acceleratorBinaryFormat": "xclbin2",
+    "acceleratorBinaryContent": "bitstream",
+    "validAcceleratorBinaryContentValues": "dcp,bitstream",
+    "dcpFunctionStripped": "false",
+    "dcpEncrypted": "false",
+    "defaultOutputType": "hw_export",
+    "designIntent": {
+        "dataCenter": {
+            "value": "false",
+            "explicit": "false"
+        },
+        "embedded": {
+            "value": "false",
+            "explicit": "false"
+        },
+        "externalHost": {
+            "value": "false",
+            "explicit": "false"
+        },
+        "serverManaged": {
+            "value": "false",
+            "explicit": "false"
+        }
+    },
+    "board": {
+        "name": "avnet.com:ultra96v2:1.2",
+        "vendor": "avnet.com",
+        "part": "xczu3eg-sbva484-1-i",
+        "boardPart": "avnet.com:ultra96v2:part0:1.2",
+        "imageFileHdpi": "ultra96v2_top.jpg"
+    },
+    "devices": [
+        {
+            "name": "fpga0",
+            "type": "8",
+            "fpgaPart": "zynquplus:xczu3eg:sbva484:-1:i",
+            "part": {
+                "name": "xczu3eg-sbva484-1-i",
+                "architecture": "zynquplus",
+                "device": "xczu3eg",
+                "package": "sbva484",
+                "speedGrade": "-1",
+                "tempGrade": "i"
+            },
+            "numSLRs": "1",
+            "core": {
+                "name": "OCL_REGION_0",
+                "type": "clc_region",
+                "numComputeUnits": "60",
+                "availableResources": {
+                    "bramCount": "150",
+                    "dspCount": "165",
+                    "lutCount": "40365",
+                    "registerCount": "102283"
+                }
+            }
+        }
+    ],
+    "files": [
+        {
+            "name": "Ultra96_Design_wrapper.bit",
+            "type": "FULL_BIT"
+        }
+    ],
+    "vendor": "xilinx",
+    "boardId": "ultra96v2",
+    "description": "Vivado generated Hardware Platform",
+    "uniqueName": "xilinx:ultra96v2::0.0",
+    "fpgaPart": "zynquplus",
+    "fpgaDevice": "xczu3eg",
+    "unifiedPlatform": "true",
+    "expandablePlatform": "false",
+    "hardware": "true",
+    "softwareEmulation": "true",
+    "hardwareEmulation": "false",
+    "hardwareEmuPlatform": "false",
+    "usesNIFD": "false",
+    "generatedName": "Vivado",
+    "generatedVersion": "2022.2",
+    "generatedChangeList": "3671981",
+    "generatedIpChangeList": "3669848",
+    "generatedTimestamp": "Thu Nov 26 23:48:41 2026",
+    "idCode": "04a42093",
+    "designIDs": {
+        "designID": "3698118307"
+    },
+    "resources": [
+        {
+            "type": "REG",
+            "count": "102283"
+        }
+    ]
+}
+
