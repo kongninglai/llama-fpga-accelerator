@@ -10,6 +10,8 @@ import platform
 import shutil
 import struct
 import subprocess
+import math
+import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 DT = Path('/sys/firmware/devicetree/base')
@@ -22,6 +24,35 @@ COMPATIBLE = b'ece382m,gemv-q3-1.0'
 
 def fail(message):
     raise SystemExit(message)
+
+
+def pl0_contract(bitstream):
+    """Read the deployed HWH directly, independently of PYNQ metadata caches."""
+    root = ET.parse(bitstream.with_suffix('.hwh')).getroot()
+    ps = [m for m in root.iter('MODULE') if m.get('MODTYPE') == 'zynq_ultra_ps_e']
+    if len(ps) != 1:
+        fail('Expected exactly one ZynqMP PS in the matching HWH.')
+    params = {p.get('NAME'): p.get('VALUE') for p in ps[0].iter('PARAMETER')}
+    prefix = 'PSU__CRL_APB__PL0_REF_CTRL__'
+    try:
+        div0 = int(params[prefix + 'DIVISOR0'])
+        div1 = int(params[prefix + 'DIVISOR1'])
+        mhz = float(params[prefix + 'ACT_FREQMHZ'])
+    except (KeyError, TypeError, ValueError):
+        fail('Missing or invalid PL0 clock parameters in HWH.')
+    if params.get(prefix + 'SRCSEL') != 'IOPLL':
+        fail('This loader requires the Ultra96 IOPLL PL0 source.')
+    if not (1 <= div0 <= 63 and 1 <= div1 <= 63 and math.isfinite(mhz) and mhz > 0):
+        fail('Invalid PL0 dividers or frequency in HWH.')
+    return div0, div1, mhz
+
+
+def verify_pl0(clocks, expected_mhz):
+    actual = clocks.fclk0_mhz
+    if not math.isfinite(actual) or abs(actual - expected_mhz) > 0.01 * expected_mhz:
+        fail('PL0 reference mismatch: HWH requires %.6f MHz, registers report %.6f MHz. '
+             'Do not run FPGA jobs; inspect clock configuration.' % (expected_mhz, actual))
+    return actual
 
 
 def main(argv=None):
@@ -90,6 +121,13 @@ def main(argv=None):
              '/etc/profile.d/xrt_setup.sh, then rerun using the PYNQ Python '
              'without another sudo invocation. If discovery still fails, inspect '
              '/sys/class/fpga_manager and the XRT/zocl environment.')
+    div0, div1, expected_mhz = pl0_contract(args.bitstream)
+    print('HWH PL0 reference: %.6f MHz, divisors %d/%d; PYNQ parsed clocks: %r' %
+          (expected_mhz, div0, div1, overlay.clock_dict), flush=True)
+    # Overlay.download() programs clocks from this dictionary. Replace only PL0
+    # from the actual HWH so stale/incorrect parsed clock metadata cannot win.
+    overlay.clock_dict[0] = dict(overlay.clock_dict.get(0, {}),
+                                 enable=1, divisor0=div0, divisor1=div1)
     ip = overlay.ip_dict.get(args.ip, {})
     if ip.get('phys_addr') != 0xa0000000 or ip.get('addr_range') != 0x40000:
         fail('HWH must contain --ip at 0xA0000000 with a 256 KiB range.')
@@ -117,7 +155,12 @@ def main(argv=None):
             print('Unbinding stock UIO device:', name, flush=True)
             path.write_text(name + '\n')
         print('Programming', args.bitstream, 'and applying', args.dtbo, flush=True)
+        # All accelerator drivers/clients have been excluded above. Establish
+        # the reference before configuration and verify again after DTBO loading.
+        Clocks.set_pl_clk(0, div0, div1)
+        verify_pl0(Clocks, expected_mhz)
         overlay.download()
+        verify_pl0(Clocks, expected_mhz)
         if not overlay.is_loaded():
             fail('PYNQ did not report the bitstream as loaded.')
         if (not (node / 'reg').is_file() or
@@ -129,7 +172,8 @@ def main(argv=None):
             fail('The live native Q2_K/Q3_K GEMV device tree node is disabled.')
         if not (old / 'status').is_file() or (old / 'status').read_bytes().rstrip(b'\0') != b'disabled':
             fail('DTBO did not disable the stock fabric node.')
-        print('PL0 clock: %.3f MHz (configured from HWH)' % Clocks.fclk0_mhz, flush=True)
+        print('PL0 reference: %.6f MHz (register-verified; not the MMCM output)' %
+              verify_pl0(Clocks, expected_mhz), flush=True)
         module_command = ['insmod', str(args.module)]
         if args.max_pin_mb is not None:
             module_command.append('max_pin_mb=' + str(args.max_pin_mb))

@@ -430,3 +430,15 @@ requirement. The matching FPGA and device-tree overlay must already be loaded
 for the driver to bind and create `/dev/gemv_q3`. `load.py` also uses plain insmod
 unless an explicit `--max-pin-mb` override is supplied. Optional module parameters
 remain available for diagnostic comparisons.
+
+### Verify the MMCM reference during loading
+
+`load.py` reads PL0 divisors and its expected reference frequency directly from
+its matching HWH. It prints PYNQ's parsed clock dictionary for diagnosis, replaces
+the PL0 entry with the HWH divisors, sets the reference before programming, and
+checks register-derived frequency before and after download/DTBO application.
+A mismatch stops loading before driver insertion. For the 200 MHz MMCM build,
+expect PL0 approximately 100 MHz (divisors 15/1), not 200 MHz. This checks the PS
+reference, not MMCM lock or a measured accelerator clock. Matching file hashes
+alone do not prove the runtime clock was configured correctly. No bitstream or
+module rebuild is needed for this loader fix.
