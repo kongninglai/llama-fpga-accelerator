@@ -31,7 +31,7 @@ struct operation { uint64_t count = 0, ns = 0; };
 struct session {
     const void * owner = nullptr;
     q3_hal hal = {-1, 0, {}};
-    bool enabled = false, stopped = false, validate_all = false, validate_first = true;
+    bool enabled = false, stopped = false, validate_all = false, validate_first = true, direct_output = true;
     std::vector<matrix> matrices;
     std::map<const void *, size_t> index;
     std::map<std::string, operation> ops;
@@ -80,6 +80,7 @@ void ggml_cpu_q3_prepare(const void * owner, ggml_tensor * const * tensors, size
     if (s.owner || (!requested("GGML_GEMV_Q3") && !std::getenv("GGML_Q3_PROFILE"))) return;
     s.owner = owner;
     s.enabled = requested("GGML_GEMV_Q3");
+    s.direct_output = requested("GGML_Q3_DIRECT_OUTPUT");
     const char * validate = std::getenv("GGML_Q3_VALIDATE");
     s.validate_first = validate && std::strcmp(validate, "0");
     s.validate_all = validate && !std::strcmp(validate, "all");
@@ -97,6 +98,10 @@ void ggml_cpu_q3_prepare(const void * owner, ggml_tensor * const * tensors, size
     if (rc) {
         std::fprintf(stderr, "GEMV Q3: device unavailable (%s); CPU fallback\n", std::strerror(-rc));
         s.stopped = true;
+    }
+    if (s.enabled && !s.stopped) {
+        const int timing_rc = q3_hal_profile(&s.hal, !s.prefix.empty());
+        if (timing_rc) std::fprintf(stderr, "GEMV Q3: timing configuration failed: %s\n", std::strerror(-timing_rc));
     }
     if (ggml_type_size(GGML_TYPE_Q2_K) != 84 || ggml_type_size(GGML_TYPE_Q3_K) != 110 ||
         ggml_type_size(GGML_TYPE_Q6_K) != 210 || ggml_blck_size(GGML_TYPE_Q6_K) != 256 ||
@@ -185,24 +190,27 @@ bool ggml_cpu_q3_mul_mat(const ggml_compute_params * p, ggml_tensor * dst) {
     if (reason) { if (profiling.load()) ++m.fallback[reason]; return false; }
     bool validate = s.validate_all || (s.validate_first && !m.validations);
     if (validate) cpu_reference(p, dst, m);
-    uint64_t t = q3_now_ns();
+    const bool profile = profiling.load();
+    const bool direct = s.direct_output && !validate;
+    float * result = direct ? static_cast<float *>(dst->data) : s.result.data();
+    uint64_t t = profile ? q3_now_ns() : 0;
     const void * activation = x->data;
     if (x->type == GGML_TYPE_F32) {
         ggml_get_type_traits_cpu(GGML_TYPE_Q8_K)->from_float(static_cast<const float *>(x->data), s.activation.data(), m.cols);
         activation = s.activation.data();
     }
-    m.quant_ns += q3_now_ns() - t;
+    if (profile) m.quant_ns += q3_now_ns() - t;
     ++m.hits;
     for (int64_t row = 0; row < m.rows; row += Q3_MAX_ROWS) {
         q3_job job = {};
         job.activation = reinterpret_cast<uintptr_t>(activation);
-        job.output = reinterpret_cast<uintptr_t>(s.result.data() + row);
+        job.output = reinterpret_cast<uintptr_t>(result + row);
         job.weight_byte_offset = row * ggml_row_size(w->type, m.cols);
         job.handle = m.reg.handle; job.type = w->type == GGML_TYPE_Q6_K ? 6 : w->type == GGML_TYPE_Q3_K ? 3 : 2;
         job.nb = m.cols / 256; job.rows = std::min<int64_t>(Q3_MAX_ROWS, m.rows - row); job.timeout_ms = 2000;
-        t = q3_now_ns();
+        t = profile ? q3_now_ns() : 0;
         int rc = q3_hal_run(&s.hal, &job);
-        uint64_t elapsed = q3_now_ns() - t;
+        uint64_t elapsed = profile ? q3_now_ns() - t : 0;
         m.run_ns += elapsed; ++m.jobs;
         if (s.jobs.is_open()) s.jobs << csv(m.name) << ',' << m.hits << ',' << row << ',' << job.rows << ',' << m.cols << ',' << job.type << ','
             << job.rows * ggml_row_size(w->type, m.cols) << ',' << elapsed << ',' << job.copy_in_ns << ',' << job.program_ns << ','
@@ -211,6 +219,8 @@ bool ggml_cpu_q3_mul_mat(const ggml_compute_params * p, ggml_tensor * dst) {
             s.stopped = true;
             ++m.fallback["runtime_error"];
             std::fprintf(stderr, "GEMV Q3: %s failed (%s); disabling FPGA for session\n", m.name.c_str(), std::strerror(-rc));
+            // No graph consumer runs until this operation returns. Rewrite the
+            // entire result on CPU if any direct-output tile failed.
             if (!validate) cpu_reference(p, dst, m);
             return true;
         }
@@ -231,9 +241,9 @@ bool ggml_cpu_q3_mul_mat(const ggml_compute_params * p, ggml_tensor * dst) {
         }
     }
     ++m.completed;
-    t = q3_now_ns();
-    std::memcpy(dst->data, s.result.data(), m.rows * sizeof(float));
-    m.commit_ns += q3_now_ns() - t;
+    t = profile ? q3_now_ns() : 0;
+    if (!direct) std::memcpy(dst->data, s.result.data(), m.rows * sizeof(float));
+    if (profile) m.commit_ns += q3_now_ns() - t;
     return true;
 }
 uint64_t ggml_cpu_q3_profile_begin(const ggml_compute_params * p) {

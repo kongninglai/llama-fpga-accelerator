@@ -24,6 +24,9 @@
 static unsigned int max_pin_mb = 1024;
 module_param(max_pin_mb, uint, 0444);
 MODULE_PARM_DESC(max_pin_mb, "Maximum pinned or copied model bytes per session, MiB (1..1536)");
+static bool cache_output = true;
+module_param(cache_output, bool, 0444);
+MODULE_PARM_DESC(cache_output, "Use cacheable streaming DMA output, with coherent fallback");
 static bool copy_fallback = true;
 module_param(copy_fallback, bool, 0444);
 MODULE_PARM_DESC(copy_fallback, "On short pin or long-term pin ENOMEM/EFAULT, copy weights once into owned pages");
@@ -48,7 +51,7 @@ struct q3_device {
     void *activation, *output;
     dma_addr_t activation_dma, output_dma;
     u64 pinned_bytes;
-    bool opened, removed, poisoned;
+    bool opened, removed, poisoned, output_streaming, profile_jobs;
 };
 
 static void free_region(struct q3_device *d, struct q3_region *r)
@@ -76,10 +79,32 @@ static void free_device(struct kref *ref)
     struct q3_device *d = container_of(ref, struct q3_device, refs);
     clear_regions(d);
     if (d->activation) dma_free_coherent(d->dev, Q3_ACT_BYTES, d->activation, d->activation_dma);
-    if (d->output) dma_free_coherent(d->dev, Q3_OUT_BYTES, d->output, d->output_dma);
+    if (d->output_streaming) {
+        dma_unmap_single(d->dev, d->output_dma, Q3_OUT_BYTES, DMA_FROM_DEVICE);
+        kfree(d->output);
+    } else if (d->output) {
+        dma_free_coherent(d->dev, Q3_OUT_BYTES, d->output, d->output_dma);
+    }
     if (d->clock) { clk_disable_unprepare(d->clock); clk_put(d->clock); }
     put_device(d->dev);
     kfree(d);
+}
+static int allocate_output(struct q3_device *d)
+{
+    if (cache_output) {
+        d->output = kmalloc(Q3_OUT_BYTES, GFP_KERNEL);
+        if (d->output) {
+            d->output_dma = dma_map_single(d->dev, d->output, Q3_OUT_BYTES, DMA_FROM_DEVICE);
+            if (!dma_mapping_error(d->dev, d->output_dma)) {
+                d->output_streaming = true;
+                return 0;
+            }
+            kfree(d->output);
+            d->output = NULL;
+        }
+    }
+    d->output = dma_alloc_coherent(d->dev, Q3_OUT_BYTES, &d->output_dma, GFP_KERNEL);
+    return d->output ? 0 : -ENOMEM;
 }
 static void put_address(struct q3_device *d, unsigned int reg, u64 address)
 {
@@ -92,7 +117,7 @@ static int wait_done(struct q3_device *d, unsigned int timeout_ms)
     unsigned int polls = 0;
     for (;;) {
         if (readl(d->regs + Q3_CTRL) & 2) return 0;
-        if (ktime_get_ns() >= deadline) return -ETIMEDOUT;
+        if (!(polls & 63) && ktime_get_ns() >= deadline) return -ETIMEDOUT;
         cpu_relax();
         if (!(++polls & 1023)) cond_resched();
     }
@@ -204,7 +229,8 @@ fail:
 static int run_job(struct q3_device *d, struct q3_job *j)
 {
     struct q3_region *r = idr_find(&d->regions, j->handle);
-    u64 bytes, offset, start = ktime_get_ns(), t;
+    bool profile = d->profile_jobs;
+    u64 bytes, offset, start = profile ? ktime_get_ns() : 0, t;
     unsigned int activation_bytes, output_bytes;
     int rc;
     if (!r || (j->type != 2 && j->type != 3 && j->type != 6) || !j->nb || j->nb > Q3_MAX_BLOCKS ||
@@ -220,11 +246,11 @@ static int run_job(struct q3_device *d, struct q3_job *j)
     j->status = 0;
     if (!access_ok(u64_to_user_ptr(j->output), output_bytes)) return -EFAULT;
     if (!(readl(d->regs + Q3_CTRL) & 4)) return -EBUSY;
-    t = ktime_get_ns();
+    t = profile ? ktime_get_ns() : 0;
     if (copy_from_user(d->activation, u64_to_user_ptr(j->activation), activation_bytes)) return -EFAULT;
     memset(d->activation + activation_bytes, 0, ALIGN(activation_bytes, 16) - activation_bytes);
-    j->copy_in_ns = ktime_get_ns() - t;
-    t = ktime_get_ns();
+    j->copy_in_ns = profile ? ktime_get_ns() - t : 0;
+    t = profile ? ktime_get_ns() : 0;
     put_address(d, Q3_PT, r->table_dma);
     put_address(d, Q3_ACT, d->activation_dma);
     put_address(d, Q3_OUT, d->output_dma);
@@ -237,10 +263,10 @@ static int run_job(struct q3_device *d, struct q3_job *j)
     writel(j->rows, d->regs + Q3_ROWS);
     dma_wmb();
     writel(1, d->regs + Q3_CTRL);
-    j->program_ns = ktime_get_ns() - t;
-    t = ktime_get_ns();
+    j->program_ns = profile ? ktime_get_ns() - t : 0;
+    t = profile ? ktime_get_ns() : 0;
     rc = wait_done(d, j->timeout_ms);
-    j->wait_ns = ktime_get_ns() - t;
+    j->wait_ns = profile ? ktime_get_ns() - t : 0;
     if (rc) {
         /* Keep all DMA allocations and pins until reboot. Never guess that DMA stopped. */
         d->poisoned = true;
@@ -252,11 +278,17 @@ static int run_job(struct q3_device *d, struct q3_job *j)
     dma_rmb();
     j->status = readl(d->regs + Q3_STATUS);
     if (j->status != 2) { rc = -EIO; goto out; }
-    t = ktime_get_ns();
+    t = profile ? ktime_get_ns() : 0;
+    if (d->output_streaming)
+        dma_sync_single_for_cpu(d->dev, d->output_dma, output_bytes, DMA_FROM_DEVICE);
     rc = copy_to_user(u64_to_user_ptr(j->output), d->output, output_bytes) ? -EFAULT : 0;
-    j->copy_out_ns = ktime_get_ns() - t;
+    /* Return ownership even when the userspace copy failed. A timeout above
+     * never accesses this buffer and retains its mapping until reboot. */
+    if (d->output_streaming)
+        dma_sync_single_for_device(d->dev, d->output_dma, output_bytes, DMA_FROM_DEVICE);
+    j->copy_out_ns = profile ? ktime_get_ns() - t : 0;
 out:
-    j->total_ns = ktime_get_ns() - start;
+    j->total_ns = profile ? ktime_get_ns() - start : 0;
     return rc;
 }
 static long q3_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
@@ -267,6 +299,13 @@ static long q3_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
     mutex_lock(&d->lock);
     if (d->removed || d->poisoned) { rc = -EIO; goto out; }
     switch (cmd) {
+    case Q3_IOC_PROFILE: {
+        u32 enabled;
+        if (copy_from_user(&enabled, p, sizeof(enabled))) { rc = -EFAULT; break; }
+        if (enabled > 1) { rc = -EINVAL; break; }
+        d->profile_jobs = enabled;
+        break;
+    }
     case Q3_IOC_CAPS: {
         struct q3_caps caps = {1, d->formats};
         rc = copy_to_user(p, &caps, sizeof(caps)) ? -EFAULT : 0;
@@ -310,7 +349,7 @@ static int q3_open(struct inode *inode, struct file *file)
     mutex_lock(&d->lock);
     if (d->removed || d->poisoned) rc = -ENODEV;
     else if (d->opened) rc = -EBUSY;
-    else { d->opened = true; kref_get(&d->refs); file->private_data = d; }
+    else { d->opened = true; d->profile_jobs = true; kref_get(&d->refs); file->private_data = d; }
     mutex_unlock(&d->lock);
     return rc;
 }
@@ -363,8 +402,10 @@ static int q3_probe(struct platform_device *pdev)
     if (!rc) d->formats |= 1u << 6;
     dev_info(d->dev, "supported formats mask=0x%x (Q6=%u)\n", d->formats, !!(d->formats & (1u << 6)));
     d->activation = dma_alloc_coherent(d->dev, Q3_ACT_BYTES, &d->activation_dma, GFP_KERNEL);
-    d->output = dma_alloc_coherent(d->dev, Q3_OUT_BYTES, &d->output_dma, GFP_KERNEL);
-    if (!d->activation || !d->output) { rc = -ENOMEM; goto fail; }
+    if (!d->activation) { rc = -ENOMEM; goto fail; }
+    rc = allocate_output(d);
+    if (rc) goto fail;
+    dev_info(d->dev, "output DMA uses %s memory\n", d->output_streaming ? "streaming cacheable" : "coherent");
     d->misc.minor = MISC_DYNAMIC_MINOR;
     d->misc.name = "gemv_q3";
     d->misc.fops = &q3_fops;

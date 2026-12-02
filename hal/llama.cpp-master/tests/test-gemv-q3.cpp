@@ -69,14 +69,18 @@ static void check(ggml_type type, int rows, int cols, int batch) {
 }
 int main() {
     unsetenv("GGML_GEMV_Q3"); // Exercise default-on dispatch.
-    setenv("GGML_Q3_VALIDATE", "all", 1);
+    setenv("GGML_Q3_DIRECT_OUTPUT", "1", 1);
     setenv("GGML_Q3_Q6", "1", 1);
     ggml_cpu_init();
-    for (auto type : {GGML_TYPE_Q2_K, GGML_TYPE_Q3_K, GGML_TYPE_Q6_K}) {
-        check(type, 129, 1024, 1);
-        check(type, 8193, 256, 1);
-        check(type, 9, 16384, 1);
-        check(type, 33, 256, 2);
+    for (const char * validation : {"all", "0"}) {
+        setenv("GGML_Q3_VALIDATE", validation, 1);
+        std::fprintf(stderr, "Testing validation=%s\n", validation);
+        for (auto type : {GGML_TYPE_Q2_K, GGML_TYPE_Q3_K, GGML_TYPE_Q6_K}) {
+            check(type, 129, 1024, 1);
+            check(type, 8193, 256, 1);
+            check(type, 9, 16384, 1);
+            check(type, 33, 256, 2);
+        }
     }
     return 0;
 }

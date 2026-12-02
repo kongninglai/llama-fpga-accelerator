@@ -78,6 +78,9 @@ int main(int argc, char **argv) {
         rc = check_registration_faults(&h);
         if (rc) goto finish;
     }
+    /* Keep stage measurements enabled for standalone microbenchmarks. */
+    rc = q3_hal_profile(&h, 1);
+    if (rc) { fprintf(stderr, "profile: %s\n", strerror(-rc)); goto finish; }
     rc = q3_hal_register(&h, w, bytes, &reg);
     if (rc) { fprintf(stderr, "register: %s\n", strerror(-rc)); goto finish; }
     fprintf(stderr, "registered %zu bytes, %u pages, %.3f ms, PL %.3f MHz\n", bytes, reg.pages, reg.elapsed_ns/1e6, h.info.clock_hz/1e6);

@@ -2,7 +2,7 @@
 
 This is the software counterpart of `hls/gemv-q3/src/gemv_q2k_u96.cpp`. It is a new, opt-in implementation, not a reproduction of the unavailable software that produced 9.59 tok/s. Board correctness and throughput still need to be established. No local compilation or board testing was performed during implementation.
 
-The driver pins immutable model pages once, creates a 64-bit page table of DMA addresses, and retains the mappings until the session closes. Weights stay in their native Q2_K/Q3_K layouts; they are not copied into a large coherent arena. Only activation/output buffers and page tables use coherent allocations. A large CMA boot reservation is therefore not required by this design. Long-term pins still consume RAM and can fail; llama falls back for matrices it cannot register.
+The driver pins immutable model pages once, creates a 64-bit page table of DMA addresses, and retains the mappings until the session closes. Weights stay in their native Q2_K/Q3_K layouts; they are not copied into a large coherent arena. Activations and page tables use coherent allocations. Output uses cacheable streaming DMA with explicit ownership synchronization, falling back to coherent allocation if necessary. A large CMA boot reservation is therefore not required by this design. Long-term pins still consume RAM and can fail; llama falls back for matrices it cannot register.
 
 If long-term pinning returns a short count (including zero), `ENOMEM`, or `EFAULT`, the driver now defaults to a one-time copy into ordinary, noncontiguous driver-owned pages (`copy_fallback=1`). These pages use the same DMA page table and remain resident until close; there are no per-GEMV weight copies. This avoids relying on the failing user-page pin path without dropping the long-term-pin protection. It costs an extra weight-sized RAM allocation and startup copy. The ioctl ABI is unchanged, so only the module needs rebuilding. `dmesg` identifies each copied registration. Existing userspace fields labelled `pinned`/`pages` and the `max_pin_mb` budget count both pinned and copied resident pages; registration timing includes the copy. Set `copy_fallback=0` when inserting the module to diagnose the pin-only path. If either registration method fails, llama still falls back to CPU for that matrix. The original ENOMEM copy path has passed board tests; the extension for partial pins and EFAULT still needs board verification.
 
@@ -119,7 +119,7 @@ Environment variables:
 | `GGML_Q3_VALIDATE=0` | Disable numerical comparison (default) |
 | `GGML_Q3_PROFILE=/tmp/run/q3` | File prefix; parent directory must exist |
 
-Only contiguous native Q2_K/Q3_K/Q6_K 2D weights, a single F32/Q8_K vector, and contiguous F32 output are accelerated. Other quantization types, batched matmul, attention, convolution, unsupported shapes, repacked buffers and registration failures remain on CPU. One loaded model/session is supported at a time; additional models fall back. Registration is at model load and cleanup precedes weight storage destruction. Output is committed only after all row tiles complete. A runtime error or validation mismatch disables acceleration for the session and computes/retains a complete CPU result.
+Only contiguous native Q2_K/Q3_K/Q6_K 2D weights, a single F32/Q8_K vector, and contiguous F32 output are accelerated. Other quantization types, batched matmul, attention, convolution, unsupported shapes, repacked buffers and registration failures remain on CPU. One loaded model/session is supported at a time; additional models fall back. Registration is at model load and cleanup precedes weight storage destruction. With validation off, each completed tile is copied directly into the graph output. If any tile fails, the entire result is recomputed on CPU before the operation returns. Validation uses a separate buffer and commits only after all tiles pass. A runtime error or validation mismatch disables acceleration for the session and computes/retains a complete CPU result.
 
 No new quantization is applied to model weights. The reported **41% accuracy must be compared with CPU using the same GGUF, evaluation dataset and scoring settings**; numerical matmul tests alone do not establish task accuracy.
 
@@ -242,8 +242,8 @@ agreement, tile boundaries, activation changes, registration reuse and batch fal
 `GGML_Q3_Q6=0` disables Q6 registration/offload for comparison; default enables it
 when supported. Existing `GGML_GEMV_Q3`, device and validation variables retain
 names and behavior. Native Q6 uses Q8_K activations and no model requantization.
-Unsupported hardware/registration/layouts fall back to CPU; partial tiled results
-are not committed. Tied tensors still share a registration.
+Unsupported hardware/registration/layouts fall back to CPU; failed direct-output
+operations are fully overwritten by CPU computation before returning. Tied tensors still share a registration.
 
 The board profiling script now includes `q23-speed`/`q23-profile` (Q6 disabled)
 and `fpga-speed`/`fpga-profile` (Q6 enabled), plus CPU and all-operation validation.
@@ -370,3 +370,44 @@ single-core affinity message. Unavailable hardware retains logged CPU fallback.
 Clear old exported overrides if they disable acceleration or enable validation.
 For deliberate comparisons, `GGML_GEMV_Q3=0` still disables FPGA use;
 `GGML_Q3_Q6=0` disables only Q6; `GGML_Q3_VALIDATE=all` enables numerical checks.
+
+## Throughput changes based on the original Q2/Q3 implementation
+
+These software changes work with the existing Q2/Q3/Q6 bitstream:
+
+- `cache_output=1` (driver default) uses a cacheable streaming DMA output buffer,
+  synchronizes it for CPU reads after completion, then returns ownership to DMA.
+  This targets the slow output copy observed with coherent memory. Allocation or
+  mapping failure falls back to coherent memory. Probe logs report the actual mode.
+- llama sends output tiles directly into the graph result when validation is off,
+  avoiding a second userspace copy. `GGML_Q3_DIRECT_OUTPUT=0` restores buffering
+  for comparison. Validation always uses buffering. Any job error disables FPGA
+  use for the session and recomputes the full output on CPU.
+- llama disables kernel stage timestamps and hot-path userspace timestamps unless
+  `GGML_Q3_PROFILE` is set. The optional `Q3_IOC_PROFILE` ioctl preserves existing
+  ABI layouts; old drivers still work but retain their timing overhead. New opens
+  default to timing enabled for existing applications; `q3_test` explicitly enables
+  timing. Completion is still polled every loop; deadline checks occur every 64
+  polls, with the existing scheduler yield and timeout quarantine retained.
+
+Rebuild the driver, application and llama using the earlier build instructions;
+no HLS/Vivado rebuild or DTBO change is required. Replace the module only after
+all clients exit. If the driver is quarantined after a timeout, reboot rather than
+forcing its removal. After installing the binaries and module, run:
+
+```sh
+# Checks both validated/buffered and unvalidated/direct graph output paths.
+taskset -c 0 ./llama-bins/test-gemv-q3
+Q3_ITERATIONS=2 bash scripts/profile_micro.sh ./build/q3_test /tmp/q3-micro-new
+Q3_TOKENS=8 Q3_REPEATS=3 bash scripts/profile_board.sh     ./llama-bins/llama-bench /path/model.gguf /tmp/q3-throughput-new
+```
+
+Use `fpga-speed` for throughput; profiling/validation runs include instrumentation.
+Compare the same model, CPU frequency, PL clock and binary build settings. To
+isolate the extra userspace copy, repeat into a new directory with
+`GGML_Q3_DIRECT_OUTPUT=0`. To isolate output caching, stop all clients, unload
+`q3_drv` normally, and reload with `insmod q3_drv.ko cache_output=0`, then repeat.
+Restore the default afterward. The board profiling snapshot records module
+parameters and direct-output mode. These are hypotheses for improved throughput;
+board measurements are needed to quantify the gains. No weight formats or model
+arithmetic change, so this does not itself address a benchmark accuracy difference.

@@ -25,6 +25,9 @@ snapshot() {
     cat /proc/meminfo > "$dst/meminfo.txt"
     cat /proc/cpuinfo > "$dst/cpuinfo.txt"
     cat /proc/modules > "$dst/modules.txt"
+    for file in /sys/module/q3_drv/parameters/*; do
+        if [[ -f "$file" ]]; then printf '%s: ' "$file"; cat "$file"; fi
+    done > "$dst/q3-driver-parameters.txt"
     cat /proc/interrupts > "$dst/interrupts.txt"
     dmesg > "$dst/dmesg.txt" 2>&1 || true
     for file in /sys/devices/system/cpu/cpufreq/policy*/scaling_* /sys/class/thermal/thermal_zone*/temp; do
@@ -37,13 +40,15 @@ sha256sum "$bench" "$model" > "$out/sha256.txt"
 "$bench" --version > "$out/version.txt" 2>&1
 "$bench" --help > "$out/bench-help.txt" 2>&1
 printf 'core=%s\nfrequency_khz=299999\ntokens=%s\nrepeats=%s\n' "$core" "${Q3_TOKENS:-16}" "${Q3_REPEATS:-3}" > "$out/settings.txt"
+export GGML_Q3_DIRECT_OUTPUT=${GGML_Q3_DIRECT_OUTPUT:-1}
+printf 'direct_output=%s\n' "$GGML_Q3_DIRECT_OUTPUT" >> "$out/settings.txt"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 unset GGML_Q3_Q6 GGML_TILED_GEMV GGML_FPGA GGML_Q3_PROFILE GGML_Q3_VALIDATE GGML_GEMV_Q3
 common=(-m "$model" -ngl 0 -t 1 -p 0 -b 1 -ub 1 -o json --progress)
 run() {
     local name=$1 enable=$2 validate=$3 tokens=$4 repeats=$5 profile=$6 q6=${7:-1}
     mkdir -p "$out/$name"
-    local -a envs=("GGML_GEMV_Q3=$enable" "GGML_Q3_VALIDATE=$validate" "GGML_Q3_Q6=$q6")
+    local -a envs=("GGML_Q3_DIRECT_OUTPUT=$GGML_Q3_DIRECT_OUTPUT" "GGML_GEMV_Q3=$enable" "GGML_Q3_VALIDATE=$validate" "GGML_Q3_Q6=$q6")
     if [[ "$profile" == 1 ]]; then envs+=("GGML_Q3_PROFILE=$out/$name/q3"); fi
     printf '%q ' taskset -c "$core" env "${envs[@]}" "$bench" "${common[@]}" -n "$tokens" -r "$repeats" > "$out/$name/command.txt"
     printf '\n' >> "$out/$name/command.txt"

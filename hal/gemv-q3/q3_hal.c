@@ -32,6 +32,11 @@ int q3_hal_open(struct q3_hal *h, const char *device) {
     }
     return 0;
 }
+int q3_hal_profile(struct q3_hal *h, int enabled) {
+    uint32_t value = !!enabled;
+    if (ioctl(h->fd, Q3_IOC_PROFILE, &value) < 0) return errno == ENOTTY ? 0 : -errno;
+    return 0;
+}
 void q3_hal_close(struct q3_hal *h) {
     if (h->fd >= 0) close(h->fd);
     h->fd = -1;

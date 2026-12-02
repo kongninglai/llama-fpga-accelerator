@@ -30,3 +30,13 @@ Rebuild both the HAL module and llama; use Q6-capable IP version 1.1.
 An older driver or bitstream also retains CPU fallback for Q6. The existing device,
 CMake option and environment-variable names remain unchanged.
 See `hal/gemv-q3/README.md` for capability negotiation, tests and profiling commands.
+
+### Output and profiling overhead
+
+With validation off, completed FPGA tiles are copied directly into the graph
+output. A failed operation is fully recomputed on CPU before returning. Validation
+uses a temporary buffer; `GGML_Q3_DIRECT_OUTPUT=0` also requests buffering for
+performance comparisons. Stage timing is disabled during normal inference and
+reenabled by `GGML_Q3_PROFILE`. Rebuild the HAL driver as well as llama to obtain
+the cacheable output and optional kernel timing improvements. See the HAL README
+for board tests and comparisons; the bitstream and model need no changes.

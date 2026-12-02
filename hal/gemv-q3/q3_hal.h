@@ -9,6 +9,7 @@ extern "C" {
 struct q3_hal { int fd, failed; struct q3_info info; uint32_t formats; };
 uint64_t q3_now_ns(void);
 int q3_hal_open(struct q3_hal *, const char *device);
+int q3_hal_profile(struct q3_hal *, int enabled);
 void q3_hal_close(struct q3_hal *);
 int q3_hal_register(struct q3_hal *, const void *, size_t, struct q3_registration *);
 int q3_hal_run(struct q3_hal *, struct q3_job *);

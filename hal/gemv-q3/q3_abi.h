@@ -12,6 +12,8 @@
 #define Q3_FORMATS_BASE ((1u << 2) | (1u << 3))
 struct q3_caps { __u32 version, formats; };
 #define Q3_IOC_CAPS _IOR('Q', 0x73, struct q3_caps)
+/* Per-open timing switch; defaults to enabled for existing applications. */
+#define Q3_IOC_PROFILE _IOW('Q', 0x74, __u32)
 #define Q3_FLAG 0x80000000u
 #define Q3_SIGNATURE 0x51334b31u
 #define Q3_DUAL_SIGNATURE 0x444d4132u
