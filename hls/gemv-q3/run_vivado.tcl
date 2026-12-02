@@ -138,23 +138,34 @@ set_property -dict [list \
 set ref_net [connected_net $ps/pl_clk0]
 set wiz /q3_clk_wiz
 if {![llength [get_bd_cells -quiet $wiz]]} {
-    set sinks [get_bd_pins -of_objects [get_bd_nets $ref_net] -filter {DIR == I}]
-    if {![llength $sinks]} {error "PL0 has no clock sinks"}
-    set sink_names {}
-    foreach sink $sinks {lappend sink_names [get_property NAME $sink]}
     create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz:6.0 $wiz
-    set_property -dict [list CONFIG.PRIM_SOURCE {No_buffer} \
-        CONFIG.PRIM_IN_FREQ $selected_mhz CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $mhz \
-        CONFIG.USE_LOCKED true CONFIG.USE_RESET true CONFIG.RESET_TYPE ACTIVE_LOW] [get_bd_cells $wiz]
-    foreach sink $sink_names {
-        disconnect_bd_net [get_bd_nets $ref_net] [get_bd_pins $sink]
-        connect_bd_net [get_bd_pins $wiz/clk_out1] [get_bd_pins $sink]
+}
+# Configure and repair connections even if a previous run created the wizard
+# but stopped before completing the rewiring.
+set_property -dict [list CONFIG.PRIM_SOURCE {No_buffer} \
+    CONFIG.PRIM_IN_FREQ $selected_mhz CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $mhz \
+    CONFIG.USE_LOCKED true CONFIG.USE_RESET true CONFIG.RESET_TYPE ACTIVE_LOW] [get_bd_cells $wiz]
+set sink_names {}
+foreach sink [get_bd_pins -of_objects [get_bd_nets $ref_net] -filter {DIR == I}] {
+    # A BD pin object string is its full hierarchical path. NAME is only the
+    # leaf (e.g. maxihpm0_fpd_aclk), which get_bd_pins cannot resolve at root.
+    set path [format %s $sink]
+    if {$path ne "$wiz/clk_in1"} {lappend sink_names $path}
+}
+foreach sink $sink_names {
+    set pin [one [get_bd_pins -quiet $sink] "clock sink $sink"]
+    disconnect_bd_net [get_bd_nets $ref_net] $pin
+    connect_bd_net [get_bd_pins $wiz/clk_out1] $pin
+}
+foreach {driver sink} [list $ps/pl_clk0 $wiz/clk_in1 $ps/pl_resetn0 $wiz/resetn] {
+    set expected [connected_net $driver]
+    set pin [one [get_bd_pins -quiet $sink] "wizard input $sink"]
+    set existing [get_bd_nets -quiet -of_objects $pin]
+    if {![llength $existing]} {
+        connect_bd_net [get_bd_pins $driver] $pin
+    } elseif {[one $existing "net on $sink"] ne $expected} {
+        error "$sink is connected to an unexpected net: $existing; expected $expected"
     }
-    connect_bd_net [get_bd_pins $ps/pl_clk0] [get_bd_pins $wiz/clk_in1]
-    connect_bd_net [get_bd_pins $ps/pl_resetn0] [get_bd_pins $wiz/resetn]
-} else {
-    set_property -dict [list CONFIG.PRIM_IN_FREQ $selected_mhz \
-        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $mhz] [get_bd_cells $wiz]
 }
 require_same_clock $wiz/clk_in1 $ref_net
 set pl0 [connected_net $wiz/clk_out1]
