@@ -1,0 +1,33 @@
+Vivado: 2022.2
+Project: /misc/scratch/kl38888/llama-fpga-accelerator/hls/gemv-q3/build/hls_gemvq3_project/hls_gemvq3_project.xpr
+IP repo: /misc/scratch/kl38888/llama-fpga-accelerator/hls/gemv-q3/build/gemv_q236/solution1/impl/ip
+IP: xilinx.com:hls:gemv_q2k_u96:1.1
+Requested MHz: 150
+BD clock Hz: 150000000
+PL0 source: IOPLL
+Inferred source MHz: 1500.0
+PL0 divisors: 10 / 1
+Address space: /gemv_q2k_u96_0/Data_m_axi_gmem0
+  /gemv_q2k_u96_0/Data_m_axi_gmem0/SEG_zynq_ultra_ps_e_0_HP1_DDR_LOW OFFSET=0x0000000000000000 RANGE=0x0000000080000000
+Address space: /gemv_q2k_u96_0/Data_m_axi_gmem1
+  /gemv_q2k_u96_0/Data_m_axi_gmem1/SEG_zynq_ultra_ps_e_0_HP3_DDR_LOW OFFSET=0x0000000000000000 RANGE=0x0000000080000000
+Address space: /gemv_q2k_u96_0/Data_m_axi_gmem2
+  /gemv_q2k_u96_0/Data_m_axi_gmem2/SEG_zynq_ultra_ps_e_0_HP0_DDR_LOW OFFSET=0x0000000000000000 RANGE=0x0000000080000000
+Address space: /gemv_q2k_u96_0/Data_m_axi_gmem3
+  /gemv_q2k_u96_0/Data_m_axi_gmem3/SEG_zynq_ultra_ps_e_0_HP2_DDR_LOW OFFSET=0x0000000000000000 RANGE=0x0000000080000000
+Address space: /gemv_q2k_u96_0/s_axi_CTRL
+  /gemv_q2k_u96_0/s_axi_CTRL/Reg OFFSET= RANGE=0x00010000
+Address space: /zynq_ultra_ps_e_0/Data
+  /zynq_ultra_ps_e_0/Data/SEG_gemv_q2k_u96_0_Reg OFFSET=0x00A0000000 RANGE=0x0000040000
+Address space: /zynq_ultra_ps_e_0/SAXIGP2
+  /zynq_ultra_ps_e_0/SAXIGP2/HP0_DDR_LOW OFFSET= RANGE=0x80000000
+  /zynq_ultra_ps_e_0/SAXIGP2/HP0_LPS_OCM OFFSET= RANGE=0x01000000
+Address space: /zynq_ultra_ps_e_0/SAXIGP3
+  /zynq_ultra_ps_e_0/SAXIGP3/HP1_DDR_LOW OFFSET= RANGE=0x80000000
+  /zynq_ultra_ps_e_0/SAXIGP3/HP1_LPS_OCM OFFSET= RANGE=0x01000000
+Address space: /zynq_ultra_ps_e_0/SAXIGP4
+  /zynq_ultra_ps_e_0/SAXIGP4/HP2_DDR_LOW OFFSET= RANGE=0x80000000
+  /zynq_ultra_ps_e_0/SAXIGP4/HP2_LPS_OCM OFFSET= RANGE=0x01000000
+Address space: /zynq_ultra_ps_e_0/SAXIGP5
+  /zynq_ultra_ps_e_0/SAXIGP5/HP3_DDR_LOW OFFSET= RANGE=0x80000000
+  /zynq_ultra_ps_e_0/SAXIGP5/HP3_LPS_OCM OFFSET= RANGE=0x01000000
