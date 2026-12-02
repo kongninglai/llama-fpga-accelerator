@@ -319,18 +319,21 @@ and updated driver first. Run the course suite from its extracted directory:
 
 ```bash
 python3 benchmark.py \
-  --llama-server /opt/llama-fpga-accelerator/hal/gemv-q3/scripts/run_llama_server.sh \
+  --llama-server /opt/llama-fpga-accelerator/hal/gemv-q3/scripts/run-llama-server.sh \
   --model /home/lab1/models/LFM2.5-350M.i1-Q3_K_S.gguf
 ```
 
-The wrapper defaults to the adjacent `llama-bins/llama-server`, pins execution to
-core 0, checks 299999 kHz, and enforces one compute thread, one batch thread, one
-server slot and physical microbatch size 1. It enables Q6 acceleration with
-validation off by default; validate separately before performance measurements.
-Use `GGML_GEMV_Q3=0 python3 benchmark.py ...` for the CPU comparison with identical
-server settings. The benchmark process must have permission to access the device
-(default root-only). `Q3_LLAMA_SERVER` overrides the actual executable path.
-The wrapper does not change CPU frequency or start/program the FPGA.
+The optional wrapper defaults to `hal/gemv-q3/llama-bins/llama-server` and
+forwards all benchmark arguments unchanged. It adds no server flags or environment
+settings: accelerator, validation, thread and affinity defaults come from the new
+binary described below. The old `run_llama_server.sh` name forwards to this script.
+Use `GGML_GEMV_Q3=0 python3 benchmark.py ...` for a deliberate CPU comparison.
+The benchmark process must have permission to access the device (default root-only).
+`Q3_LLAMA_SERVER` overrides the executable path, for example to
+`/opt/llama-fpga-accelerator/hal/gemv-q3/llama-bins-nof/llama-server`.
+Configure the CPU to 299999 kHz and load the FPGA/driver before running; this
+wrapper neither changes nor checks those settings. Clear stale environment
+overrides before measuring default behavior.
 
 The course benchmark source is not present here: its HTTP/API compatibility with
 this newer llama-server remains to be verified. Preserve its stderr if startup

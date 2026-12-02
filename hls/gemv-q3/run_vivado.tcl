@@ -2,7 +2,7 @@
 # vivado -mode batch -source run_vivado.tcl -tclargs /path/design.xpr
 # Optional positional arguments: HLS_IP_DIRECTORY OUTPUT_DIRECTORY CLOCK_MHZ JOBS
 # Defaults: build/gemv_q236/solution1/impl/ip, timestamped impl-q6 directory,
-#           150 MHz, 8 jobs. Does not program the board or change boot files.
+#           200 MHz accelerator from 100 MHz PL0 via MMCM, 8 jobs. Does not program the board or change boot files.
 
 proc one {objects description} {
     if {[llength $objects] != 1} {error "Expected one $description, found: $objects"}
@@ -13,7 +13,7 @@ proc connected_net {pin} {
 }
 proc require_same_clock {pin clock_net} {
     if {[connected_net $pin] ne $clock_net} {
-        error "$pin must use PS pl_clk0 for this script's single-clock design"
+        error "$pin must use the accelerator clock for this script's single-clock design"
     }
 }
 proc bytes_value {value} {
@@ -57,14 +57,14 @@ set here [file dirname [file normalize [info script]]]
 set project_file [file normalize [lindex $argv 0]]
 set ip_dir [file join $here build/gemv_q236/solution1/impl/ip]
 set out [file join $here impl-q6 [clock format [clock seconds] -format %Y%m%d-%H%M%S]]
-set mhz 150
+set mhz 200
 set jobs 8
 if {$argc > 1} {set ip_dir [file normalize [lindex $argv 1]]}
 if {$argc > 2} {set out [file normalize [lindex $argv 2]]}
 if {$argc > 3} {set mhz [lindex $argv 3]}
 if {$argc > 4} {set jobs [lindex $argv 4]}
 if {![string is double -strict $mhz] || $mhz <= 0 || $mhz > 200} {
-    error "CLOCK_MHZ must be in (0,200]; start at 150"
+    error "CLOCK_MHZ must be in (0,200]"
 }
 if {![string is integer -strict $jobs] || $jobs < 1} {error "JOBS must be a positive integer"}
 if {![file isfile $project_file]} {error "Missing project: $project_file"}
@@ -78,7 +78,7 @@ file mkdir [file join $out reports]
 set reports [file join $out reports]
 open_project $project_file
 
-# Retain other custom repositories; put this export first. Version 1.1 avoids
+# Retain other custom repositories; put this export first. Version 1.2 avoids
 # accidentally selecting a stale Q2/Q3-only version 1.0 in an older repository.
 set repos [get_property ip_repo_paths [current_project]]
 set ordered_repos [list $ip_dir]
@@ -87,7 +87,7 @@ foreach repo $repos {
 }
 set_property ip_repo_paths $ordered_repos [current_project]
 update_ip_catalog -rebuild
-set vlnv xilinx.com:hls:gemv_q2k_u96:1.1
+set vlnv xilinx.com:hls:gemv_q2k_u96:1.2
 one [get_ipdefs -all -quiet $vlnv] "Q6 HLS IP ($vlnv); rerun the updated run_hls.tcl if missing"
 set bd_file [one [get_files -quiet */Ultra96_Design.bd] "Ultra96_Design.bd"]
 # Keep plain names/paths across upgrade_ip: it reloads the BD and invalidates
@@ -123,20 +123,54 @@ if {![string is double -strict $old_actual] || $old_actual <= 0 ||
     error "Invalid existing PL0 clock: actual=$old_actual divisors=$old_d0,$old_d1"
 }
 set source_mhz [expr {$old_actual*$old_d0*$old_d1}]
-lassign [choose_pl0_dividers $source_mhz $mhz] new_d0 new_d1 selected_mhz
+set reference_mhz 100
+lassign [choose_pl0_dividers $source_mhz $reference_mhz] new_d0 new_d1 selected_mhz
 puts "PL0: $old_source source approximately $source_mhz MHz; divisors $old_d0/$old_d1 -> $new_d0/$new_d1"
 # ACT_FREQMHZ is the PS wizard's cached derived value; keep it consistent with
 # the programmed divisors, rather than changing only clock-pin metadata.
 set_property -dict [list \
-    ${clkcfg}__FREQMHZ $mhz \
+    ${clkcfg}__FREQMHZ $reference_mhz \
     ${clkcfg}__DIVISOR0 $new_d0 \
     ${clkcfg}__DIVISOR1 $new_d1 \
     ${clkcfg}__ACT_FREQMHZ [format %.6f $selected_mhz]] [get_bd_cells $ps]
-set pl0 [connected_net $ps/pl_clk0]
+# Use an MMCM so the existing 1.5 GHz PLL need not change to reach 200 MHz.
+# Move every sink on the original PL0 net, including AXI and reset clocks.
+set ref_net [connected_net $ps/pl_clk0]
+set wiz /q3_clk_wiz
+if {![llength [get_bd_cells -quiet $wiz]]} {
+    set sinks [get_bd_pins -of_objects [get_bd_nets $ref_net] -filter {DIR == I}]
+    if {![llength $sinks]} {error "PL0 has no clock sinks"}
+    set sink_names {}
+    foreach sink $sinks {lappend sink_names [get_property NAME $sink]}
+    create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz:6.0 $wiz
+    set_property -dict [list CONFIG.PRIM_SOURCE {No_buffer} \
+        CONFIG.PRIM_IN_FREQ $selected_mhz CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $mhz \
+        CONFIG.USE_LOCKED true CONFIG.USE_RESET true CONFIG.RESET_TYPE ACTIVE_LOW] [get_bd_cells $wiz]
+    foreach sink $sink_names {
+        disconnect_bd_net [get_bd_nets $ref_net] [get_bd_pins $sink]
+        connect_bd_net [get_bd_pins $wiz/clk_out1] [get_bd_pins $sink]
+    }
+    connect_bd_net [get_bd_pins $ps/pl_clk0] [get_bd_pins $wiz/clk_in1]
+    connect_bd_net [get_bd_pins $ps/pl_resetn0] [get_bd_pins $wiz/resetn]
+} else {
+    set_property -dict [list CONFIG.PRIM_IN_FREQ $selected_mhz \
+        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $mhz] [get_bd_cells $wiz]
+}
+require_same_clock $wiz/clk_in1 $ref_net
+set pl0 [connected_net $wiz/clk_out1]
 require_same_clock $ip/ap_clk $pl0
-foreach port {saxihp0_fpd_aclk saxihp1_fpd_aclk saxihp2_fpd_aclk saxihp3_fpd_aclk} {
+foreach port {maxihpm0_fpd_aclk maxihpm1_fpd_aclk saxihp0_fpd_aclk saxihp1_fpd_aclk saxihp2_fpd_aclk saxihp3_fpd_aclk} {
     require_same_clock $ps/$port $pl0
 }
+set reset_count 0
+foreach reset [get_bd_cells -hier -filter {VLNV =~ xilinx.com:ip:proc_sys_reset:*}] {
+    if {[connected_net $reset/slowest_sync_clk] ne $pl0} {continue}
+    incr reset_count
+    set lockpin [get_bd_pins $reset/dcm_locked]
+    foreach net [get_bd_nets -quiet -of_objects $lockpin] {disconnect_bd_net $net $lockpin}
+    connect_bd_net [get_bd_pins $wiz/locked] $lockpin
+}
+if {!$reset_count} {error "No reset controller clocked by the accelerator clock"}
 # The existing design uses HP0 for the page table, HP1/HP2 for weight streams,
 # and HP3 for activation/output. Check every master can address low 2 GiB DDR.
 foreach bus {m_axi_gmem2 m_axi_gmem0 m_axi_gmem3 m_axi_gmem1} {
@@ -170,13 +204,19 @@ if {[get_property ${clkcfg}__SRCSEL [get_bd_cells $ps]] ne $old_source ||
     error "PS validation changed the selected PL0 source/divisors; inspect the clock configuration"
 }
 set actual_hz [get_property CONFIG.FREQ_HZ [get_bd_pins $ps/pl_clk0]]
-puts "Requested PL0: $mhz MHz; BD reports: $actual_hz Hz"
-if {$actual_hz <= 0 || abs($actual_hz/1.0e6-$mhz) > 0.02*$mhz} {
+puts "Requested PL0 reference: $reference_mhz MHz; BD reports: $actual_hz Hz"
+if {$actual_hz <= 0 || abs($actual_hz/1.0e6-$reference_mhz) > 0.02*$reference_mhz} {
     error "Actual PL0 differs by more than 2% from requested clock; inspect PS clock configuration"
 }
+set accel_hz [get_property CONFIG.FREQ_HZ [get_bd_pins $wiz/clk_out1]]
+if {$accel_hz <= 0 || abs($accel_hz/1.0e6-$mhz) > 0.001*$mhz} {
+    error "Accelerator clock $accel_hz Hz does not meet requested $mhz MHz"
+}
+puts "Accelerator clock: $accel_hz Hz (PL0 reference: $actual_hz Hz)"
 write_bd_tcl -force [file join $reports upgraded.bd.tcl]
 set f [open [file join $reports build-settings.txt] w]
 puts $f "Vivado: [version -short]\nProject: $project_file\nIP repo: $ip_dir\nIP: $vlnv\nRequested MHz: $mhz\nBD clock Hz: $actual_hz"
+puts $f "Accelerator clock Hz: $accel_hz"
 puts $f "PL0 source: $old_source\nInferred source MHz: $source_mhz\nPL0 divisors: $new_d0 / $new_d1"
 foreach space [get_bd_addr_spaces] {
     puts $f "Address space: $space"
@@ -240,4 +280,4 @@ file copy $bit [file join $out Ultra96_Design_wrapper.bit]
 file copy $hw_header [file join $out xgemv_q2k_u96_hw.h]
 puts "Q6 build exported to $out"
 puts "Review check-timing.rpt (including no_clock pins), route-status.rpt and DRC before deployment."
-puts "The driver/llama backend still need Q6 capability detection and dispatch support."
+puts "PL0 is the 100 MHz MMCM reference, not the accelerator clock. Driver PL0 clock logs will report the reference rate."
