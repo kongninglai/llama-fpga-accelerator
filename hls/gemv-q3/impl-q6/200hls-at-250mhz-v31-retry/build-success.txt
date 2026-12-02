@@ -1,0 +1,3 @@
+Accelerator MHz: 250.0
+PL0 reference MHz: 100.0
+IP: xilinx.com:hls:gemv_q2k_u96:3.1
