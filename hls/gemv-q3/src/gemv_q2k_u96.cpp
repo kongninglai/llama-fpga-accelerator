@@ -1,4 +1,4 @@
-// Ultra96-V2 native Q2_K and Q3_K x Q8_K decode GEMV.
+// Ultra96-V2 native Q2_K, Q3_K and Q6_K x Q8_K decode GEMV.
 // Weights remain in pinned model pages. page_table contains 64-bit DMA bases
 // for those 4 KiB pages; activation/output use tiny coherent buffers.
 #include "gemv_q2k_u96.h"
@@ -150,7 +150,8 @@ static void collect_frames(hls::stream<gemv_u96_word_t> &aligned, unsigned align
 #pragma HLS INLINE off
     constexpr unsigned bits = WeightFrame<BlockBytes>::bits;
     ap_uint<bits> window = 0;
-    ap_uint<7> available = 0;
+    // Q6 needs up to 224 bytes before consuming a 210-byte block.
+    ap_uint<(BlockBytes > 112 ? 8 : 7)> available = 0;
     for (unsigned i = 0; i < aligned_beats; ++i) {
 #pragma HLS PIPELINE II=1
         window >>= 128;
@@ -313,6 +314,99 @@ static void dot_blocks(hls::stream<ap_uint<8 * BlockBytes> > &records,
     }
 }
 
+// Native Q6 decoder, two 16-element groups per cycle. Each template lane
+// owns 16 multipliers; the eight group pairs reuse these same 32 multipliers.
+template<int Lane>
+static ap_int<26> q6_group(ap_uint<1680> w, ap_uint<256> activation,
+                           unsigned pair) {
+#pragma HLS INLINE
+    // GGML layout: ql[128], qh[64], int8 scales[16], fp16 d.
+    // Each 128-element half comprises four 32-element quadrants.
+    constexpr unsigned lane_bit = 128 * Lane;
+    const ap_uint<128> l0 = w.range(lane_bit + 127, lane_bit);
+    const ap_uint<128> l1 = w.range(lane_bit + 383, lane_bit + 256);
+    const ap_uint<128> l2 = w.range(lane_bit + 639, lane_bit + 512);
+    const ap_uint<128> l3 = w.range(lane_bit + 895, lane_bit + 768);
+    const ap_uint<128> h0 = w.range(lane_bit + 1151, lane_bit + 1024);
+    const ap_uint<128> h1 = w.range(lane_bit + 1407, lane_bit + 1280);
+    const ap_uint<128> low = (pair & 4) ? ((pair & 1) ? l3 : l2)
+                                                     : ((pair & 1) ? l1 : l0);
+    const ap_uint<128> high = (pair & 4) ? h1 : h0;
+    const unsigned low_shift = (pair & 2) ? 4 : 0;
+    const unsigned high_shift = 2 * (pair & 3);
+    ap_int<14> products[16];
+    ap_int<15> pairs[8];
+    ap_int<16> quads[4];
+    ap_int<17> halves[2];
+#pragma HLS ARRAY_PARTITION variable=products complete
+#pragma HLS ARRAY_PARTITION variable=pairs complete
+#pragma HLS ARRAY_PARTITION variable=quads complete
+#pragma HLS ARRAY_PARTITION variable=halves complete
+    for (unsigned i = 0; i < 16; ++i) {
+#pragma HLS UNROLL
+        const ap_uint<8> lb = low.range(8*i+7, 8*i);
+        const ap_uint<8> hb = high.range(8*i+7, 8*i);
+        ap_uint<6> code = ((lb >> low_shift) & 15) | (((hb >> high_shift) & 3) << 4);
+        // Subtracting 32 in six-bit two's complement flips the sign bit.
+        code[5] = !code[5];
+        const ap_int<6> weight = code;
+        const ap_int<8> value = activation.range(8*(16*Lane+i)+7, 8*(16*Lane+i));
+        ap_int<14> product;
+#pragma HLS BIND_OP variable=product op=mul impl=dsp
+        product = weight * value;
+        products[i] = product;
+    }
+    for (unsigned i = 0; i < 8; ++i) {
+#pragma HLS UNROLL
+        pairs[i] = ap_int<15>(products[2*i]) + products[2*i+1];
+    }
+    for (unsigned i = 0; i < 4; ++i) {
+#pragma HLS UNROLL
+        quads[i] = ap_int<16>(pairs[2*i]) + pairs[2*i+1];
+    }
+    for (unsigned i = 0; i < 2; ++i) {
+#pragma HLS UNROLL
+        halves[i] = ap_int<17>(quads[2*i]) + quads[2*i+1];
+    }
+    const ap_int<18> dot = ap_int<18>(halves[0]) + halves[1];
+    const unsigned scale_bit = 8 * (192 + 2*pair + Lane);
+    const ap_int<8> scale = w.range(scale_bit+7, scale_bit);
+    ap_int<26> scaled;
+#pragma HLS BIND_OP variable=scaled op=mul impl=dsp
+    scaled = dot * scale;
+    return scaled;
+}
+
+template<>
+void dot_blocks<Q6K_BYTES_U96>(hls::stream<ap_uint<1680>> &records,
+                       const activation_chunk_t yq[GEMV_MAX_BLOCKS_U96 * 4],
+                       const float yd[GEMV_MAX_BLOCKS_U96],
+                       const ap_uint<64> ys[GEMV_MAX_BLOCKS_U96 * 4],
+                       unsigned nb, unsigned blocks, hls::stream<BlockTerms> &terms) {
+#pragma HLS INLINE off
+    (void)ys; // Q6 has no minimum-offset correction.
+    ap_uint<1680> w = 0;
+    unsigned pair = 0, b = 0;
+    int dot = 0;
+    for (unsigned i = 0; i < 8 * blocks; ++i) {
+#pragma HLS PIPELINE II=1
+        if (pair == 0) w = records.read();
+        const activation_chunk_t chunk = yq[4*b + (pair >> 1)];
+        const ap_uint<256> activation = (pair & 1) ? ap_uint<256>(chunk.range(511, 256))
+                                                  : ap_uint<256>(chunk.range(255, 0));
+        const ap_int<26> t0 = q6_group<0>(w, activation, pair);
+        const ap_int<26> t1 = q6_group<1>(w, activation, pair);
+        // Full block worst magnitude <= 256*32*128*128 = 2^27.
+        dot = (pair == 0 ? 0 : dot) + (ap_int<27>(t0) + t1).to_int();
+        if (pair == 7) {
+            const ap_uint<16> scale = w.range(1679, 1664);
+            terms.write({dot, 0, scale, ap_uint<16>(0), yd[b]});
+            b = b + 1 == nb ? 0 : b + 1;
+        }
+        pair = (pair + 1) & 7;
+    }
+}
+
 template<bool HasMinimum>
 static void scale_blocks(hls::stream<BlockTerms> &terms, unsigned blocks,
                          hls::stream<float> &contributions) {
@@ -403,9 +497,9 @@ extern "C" void gemv_q2k_u96(const ap_uint<64> *page_table,
     const gemv_u96_word_t *weight_memory, const gemv_u96_word_t *weight_memory_odd,
     const gemv_u96_word_t *activation, float *output,
     uint32_t weight_offset, uint32_t start_block, uint32_t nb, uint32_t rows, uint32_t &status) {
-#pragma HLS INTERFACE m_axi port=page_table offset=slave bundle=gmem2 depth=8 max_read_burst_length=32 num_read_outstanding=4 max_write_burst_length=2 num_write_outstanding=1
-#pragma HLS INTERFACE m_axi port=weight_memory offset=slave bundle=gmem0 depth=2048 max_read_burst_length=256 num_read_outstanding=16 max_write_burst_length=2 num_write_outstanding=1
-#pragma HLS INTERFACE m_axi port=weight_memory_odd offset=slave bundle=gmem3 depth=2048 max_read_burst_length=256 num_read_outstanding=16 max_write_burst_length=2 num_write_outstanding=1
+#pragma HLS INTERFACE m_axi port=page_table offset=slave bundle=gmem2 depth=16 max_read_burst_length=32 num_read_outstanding=4 max_write_burst_length=2 num_write_outstanding=1
+#pragma HLS INTERFACE m_axi port=weight_memory offset=slave bundle=gmem0 depth=4096 max_read_burst_length=256 num_read_outstanding=16 max_write_burst_length=2 num_write_outstanding=1
+#pragma HLS INTERFACE m_axi port=weight_memory_odd offset=slave bundle=gmem3 depth=4096 max_read_burst_length=256 num_read_outstanding=16 max_write_burst_length=2 num_write_outstanding=1
 #pragma HLS INTERFACE m_axi port=activation offset=slave bundle=gmem1 depth=1168 max_read_burst_length=64 max_write_burst_length=64 num_read_outstanding=16 num_write_outstanding=8
 #pragma HLS INTERFACE m_axi port=output offset=slave bundle=gmem1 depth=8192 max_read_burst_length=64 max_write_burst_length=64 num_read_outstanding=16 num_write_outstanding=8
 #pragma HLS INTERFACE s_axilite port=return bundle=CTRL
@@ -419,6 +513,10 @@ extern "C" void gemv_q2k_u96(const ap_uint<64> *page_table,
 #pragma HLS INTERFACE s_axilite port=status bundle=CTRL offset=0x80
 #pragma HLS INTERFACE s_axilite port=weight_memory bundle=CTRL offset=0x90
 #pragma HLS INTERFACE s_axilite port=weight_memory_odd bundle=CTRL offset=0xa0
+    if (!nb && !rows && start_block == GEMV_Q6_PROBE) {
+        status = GEMV_Q6_SIGNATURE;
+        return;
+    }
     if (!nb && !rows && start_block == GEMV_DUAL_DMA_PROBE) {
         status = GEMV_DUAL_DMA_SIGNATURE;
         return;
@@ -427,7 +525,8 @@ extern "C" void gemv_q2k_u96(const ap_uint<64> *page_table,
         status = GEMV_Q3_SIGNATURE;
         return;
     }
-    if (!nb || nb>GEMV_MAX_BLOCKS_U96 || rows>GEMV_MAX_ROWS_U96) {
+    if (!nb || nb>GEMV_MAX_BLOCKS_U96 || rows>GEMV_MAX_ROWS_U96 ||
+        (start_block & GEMV_FORMAT_MASK) == GEMV_FORMAT_MASK) {
         status=GEMV_STATUS_DONE_U96|GEMV_STATUS_ERROR_U96; return;
     }
     activation_chunk_t yq[GEMV_MAX_BLOCKS_U96 * 4];
@@ -456,12 +555,16 @@ extern "C" void gemv_q2k_u96(const ap_uint<64> *page_table,
     }
     if (rows) {
         const bool q3 = (start_block & GEMV_Q3_START_FLAG) != 0;
-        const unsigned stride = q3 ? Q3K_BYTES_U96 : Q2K_BYTES_U96;
-        const uint64_t offset = weight_offset + (uint64_t)(start_block & ~GEMV_Q3_START_FLAG) * stride;
+        const bool q6 = (start_block & GEMV_Q6_START_FLAG) != 0;
+        const unsigned stride = q6 ? Q6K_BYTES_U96 : q3 ? Q3K_BYTES_U96 : Q2K_BYTES_U96;
+        const uint64_t offset = weight_offset + (uint64_t)(start_block & GEMV_BLOCK_INDEX_MASK) * stride;
         const unsigned blocks = nb * rows;
         const unsigned skip = offset & 15;
         const unsigned beats = (skip + blocks * stride + 15) / 16;
-        if (q3) {
+        if (q6) {
+            stream_gemv<Q6K_BYTES_U96>(page_table, weight_memory, weight_memory_odd, offset, skip, beats,
+                                      blocks, yq, yd, ys, nb, output);
+        } else if (q3) {
             stream_gemv<Q3K_BYTES_U96>(page_table, weight_memory, weight_memory_odd, offset, skip, beats,
                                       blocks, yq, yd, ys, nb, output);
         } else {

@@ -2,11 +2,17 @@
 #define GEMV_Q2K_U96_H
 #include <stdint.h>
 #include <ap_int.h>
-enum { QK_K_U96=256, Q2K_BYTES_U96=84, Q3K_BYTES_U96=110, Q8K_BYTES_U96=292,
+enum { QK_K_U96=256, Q2K_BYTES_U96=84, Q3K_BYTES_U96=110, Q6K_BYTES_U96=210, Q8K_BYTES_U96=292,
        GEMV_MAX_BLOCKS_U96=64, GEMV_MAX_ROWS_U96=8192,
        GEMV_STATUS_DONE_U96=2, GEMV_STATUS_ERROR_U96=4 };
 typedef ap_uint<128> gemv_u96_word_t;
 static const uint32_t GEMV_Q3_START_FLAG = 0x80000000u;
+// Format bits are mutually exclusive. Remaining bits address native blocks.
+static const uint32_t GEMV_Q6_START_FLAG = 0x40000000u;
+static const uint32_t GEMV_FORMAT_MASK = 0xc0000000u;
+static const uint32_t GEMV_BLOCK_INDEX_MASK = 0x3fffffffu;
+static const uint32_t GEMV_Q6_PROBE = 0xfffffffdu;
+static const uint32_t GEMV_Q6_SIGNATURE = 0x51364b31u; // Q6K1
 static const uint32_t GEMV_Q3_PROBE = 0xffffffffu;
 static const uint32_t GEMV_Q3_SIGNATURE = 0x51334b31u;
 static const uint32_t GEMV_DUAL_DMA_PROBE = 0xfffffffeu;
