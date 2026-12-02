@@ -1,3 +1,4 @@
+# Q3_SWEEP_API=1
 # Vivado 2022.2, existing working Ultra96 project (preserves PS board setup).
 # vivado -mode batch -source run_vivado.tcl -tclargs /path/design.xpr
 # Optional positional arguments: HLS_IP_DIRECTORY OUTPUT_DIRECTORY CLOCK_MHZ JOBS
@@ -63,8 +64,8 @@ if {$argc > 1} {set ip_dir [file normalize [lindex $argv 1]]}
 if {$argc > 2} {set out [file normalize [lindex $argv 2]]}
 if {$argc > 3} {set mhz [lindex $argv 3]}
 if {$argc > 4} {set jobs [lindex $argv 4]}
-if {![string is double -strict $mhz] || $mhz <= 0 || $mhz > 200} {
-    error "CLOCK_MHZ must be in (0,200]"
+if {![string is double -strict $mhz] || $mhz <= 0 || $mhz > 250} {
+    error "CLOCK_MHZ must be in (0,250]"
 }
 if {![string is integer -strict $jobs] || $jobs < 1} {error "JOBS must be a positive integer"}
 if {![file isfile $project_file]} {error "Missing project: $project_file"}
@@ -87,7 +88,9 @@ foreach repo $repos {
 }
 set_property ip_repo_paths $ordered_repos [current_project]
 update_ip_catalog -rebuild
-set vlnv xilinx.com:hls:gemv_q2k_u96:1.2
+set ip_version 1.2
+if {[info exists ::env(Q3_IP_VERSION)]} {set ip_version $::env(Q3_IP_VERSION)}
+set vlnv xilinx.com:hls:gemv_q2k_u96:$ip_version
 one [get_ipdefs -all -quiet $vlnv] "Q6 HLS IP ($vlnv); rerun the updated run_hls.tcl if missing"
 set bd_file [one [get_files -quiet */Ultra96_Design.bd] "Ultra96_Design.bd"]
 # Keep plain names/paths across upgrade_ip: it reloads the BD and invalidates
@@ -269,8 +272,22 @@ foreach kind {max min} {
     set worst [get_timing_paths -quiet -delay_type $kind -max_paths 1]
     if {![llength $worst]} {error "No $kind timing path found; check clock constraints"}
     if {[get_property SLACK [lindex $worst 0]] < 0} {
+        set f [open [file join $reports timing-failed.txt] w]
+        puts $f "$kind slack: [get_property SLACK [lindex $worst 0]] ns"
+        close $f
         error "Post-route $kind timing failed. See $reports; no deployment files exported."
     }
+}
+# Setup/hold checks alone do not cover minimum clock pulse widths.
+set pulse_slack [get_property STATS.WPWS [get_runs impl_1]]
+if {![string is double -strict $pulse_slack]} {
+    error "Missing routed pulse-width slack; inspect timing-postroute.rpt before export"
+}
+if {$pulse_slack < 0} {
+    set f [open [file join $reports timing-failed.txt] w]
+    puts $f "Pulse-width slack: $pulse_slack ns"
+    close $f
+    error "Post-route pulse-width timing failed; no deployment files exported"
 }
 close_design
 launch_runs impl_1 -to_step write_bitstream -jobs $jobs
@@ -292,3 +309,11 @@ file copy $hw_header [file join $out xgemv_q2k_u96_hw.h]
 puts "Q6 build exported to $out"
 puts "Review check-timing.rpt (including no_clock pins), route-status.rpt and DRC before deployment."
 puts "PL0 is the 100 MHz MMCM reference, not the accelerator clock. Driver PL0 clock logs will report the reference rate."
+
+# Written last: callers must require this marker, not just a zero tool exit code.
+set f [open [file join $out build-success.txt] w]
+puts $f "Accelerator MHz: [expr {$accel_hz/1.0e6}]
+PL0 reference MHz: [expr {$actual_hz/1.0e6}]
+IP: $vlnv"
+close $f
+close_project

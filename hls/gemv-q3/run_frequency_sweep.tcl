@@ -34,6 +34,16 @@ proc main {args} {
     foreach tool {vitis_hls vivado} {
         if {[auto_execok $tool] eq ""} {error "$tool is not in PATH; source the Xilinx 2022.2 environment"}
     }
+    # Fail before lengthy synthesis when only the sweep script was uploaded.
+    foreach name {run_hls.tcl run_vivado.tcl} {
+        set path [file join $here $name]
+        set f [open $path r]
+        set contents [read $f]
+        close $f
+        if {![regexp -line {^# Q3_SWEEP_API=1$} $contents]} {
+            error "Incompatible $path. Copy run_hls.tcl, run_vivado.tcl and run_frequency_sweep.tcl together from the updated repository. No tools were launched."
+        }
+    }
     if {[file exists $root]} {error "Choose a new output directory: $root"}
     file mkdir $root
     # Archive the scripts for traceability. Do not edit scripts or HLS source
@@ -64,8 +74,11 @@ proc main {args} {
         puts "\n=== Trying $mhz MHz ($period ns), IP $::env(Q3_IP_VERSION) ==="
         set hls_failed [run_logged [list vitis_hls -f $hls_script] [file join $attempt hls.log]]
         set ip [file join $::env(Q3_HLS_WORK_DIR) gemv_q236 solution1 impl ip]
-        if {$hls_failed || ![file isfile [file join $ip component.xml]]} {
-            error "HLS failed at $mhz MHz. Inspect $attempt/hls.log. Stopping: simulation/tool errors must not be hidden by a frequency fallback."
+        if {$hls_failed} {
+            error "HLS process failed at $mhz MHz. Inspect $attempt/hls.log. Stopping: simulation/tool errors must not be hidden by a frequency fallback."
+        }
+        if {![file isfile [file join $ip component.xml]]} {
+            error "HLS exited successfully but the expected export is missing: $ip/component.xml. Check $attempt/hls.log for its actual project/export paths and ensure all three Tcl scripts are updated. This is not evidence of a timing failure."
         }
         set output [file join $attempt hardware]
         set failed [run_logged [list vivado -mode batch -source $vivado_script -tclargs \
