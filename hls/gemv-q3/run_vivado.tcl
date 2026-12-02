@@ -129,13 +129,17 @@ set ps /zynq_ultra_ps_e_0
 one [get_bd_cells -quiet $ip] "gemv_q2k_u96_0"
 one [get_bd_cells -quiet $ps] "ZynqMP PS"
 write_bd_tcl -force [file join $reports before-upgrade.bd.tcl]
+set previous_vlnv [get_property VLNV [get_bd_cells $ip]]
+puts "Selecting HLS IP: $previous_vlnv -> $vlnv"
 upgrade_ip -vlnv $vlnv [get_bd_cells $ip]
 # Reopen/select the upgraded BD and resolve fresh objects, including the file.
 set bd_file [one [get_files -quiet $bd_path] "upgraded Ultra96_Design.bd"]
 open_bd_design $bd_file
 one [get_bd_cells -quiet $ip] "upgraded gemv_q2k_u96_0"
 one [get_bd_cells -quiet $ps] "ZynqMP PS after upgrade"
-if {[get_property VLNV [get_bd_cells $ip]] ne $vlnv} {error "HLS IP upgrade did not select $vlnv"}
+if {[get_property VLNV [get_bd_cells $ip]] ne $vlnv} {
+    error "HLS IP upgrade did not select $vlnv (previously $previous_vlnv). For preserved older RTL, use reexport_ip.tcl with a version newer than the BD, then set Q3_IP_VERSION to that version."
+}
 report_ip_status -file [file join $reports ip-status.rpt]
 
 # This project's PS preset retains explicit divisors and ACT_FREQMHZ. Changing
