@@ -1,6 +1,13 @@
 #ifndef GEMV_Q2K_U96_H
 #define GEMV_Q2K_U96_H
 #include <stdint.h>
+// Q6 records are 1680 bits and their aligned framing window is 1920 bits.
+// Configure the AP library before its first include in both DUT and testbench.
+#ifndef AP_INT_MAX_W
+#define AP_INT_MAX_W 2048
+#elif AP_INT_MAX_W < 2048
+#error "gemv_q2k_u96 requires AP_INT_MAX_W >= 2048 for Q6 framing"
+#endif
 #include <ap_int.h>
 enum { QK_K_U96=256, Q2K_BYTES_U96=84, Q3K_BYTES_U96=110, Q6K_BYTES_U96=210, Q8K_BYTES_U96=292,
        GEMV_MAX_BLOCKS_U96=64, GEMV_MAX_ROWS_U96=8192,
