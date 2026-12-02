@@ -1,0 +1,126 @@
+{
+  "schema_version": 3,
+  "team": "group-15-prepacked-check",
+  "split": "public",
+  "timestamp": "2026-11-25T00:56:33",
+  "quality": {
+    "score_100": 81.9,
+    "points": 2.458,
+    "max_points": 3,
+    "items": 3,
+    "sections": {
+      "hellaswag": {
+        "n": 1,
+        "points": 0.774,
+        "pct": 77.44,
+        "raw_mean": 0.7744,
+        "accuracy_pct": 100.0,
+        "errors": 0
+      },
+      "arc_easy": {
+        "n": 1,
+        "points": 0.684,
+        "pct": 68.39,
+        "raw_mean": 0.6839,
+        "accuracy_pct": 100.0,
+        "errors": 0
+      },
+      "ifeval": {
+        "n": 1,
+        "points": 1.0,
+        "pct": 100.0,
+        "raw_mean": 1.0,
+        "accuracy_pct": 100.0,
+        "errors": 0
+      }
+    },
+    "accuracy_pct": 100.0,
+    "abstentions": 0,
+    "errors": 0
+  },
+  "performance": {
+    "wall_clock_s": 66.49,
+    "load_s": 18.11,
+    "peak_rss_mb": 348.8,
+    "requests": 3,
+    "prompt_tokens": 194,
+    "generated_tokens": 24,
+    "prefill_tok_s": 4.62,
+    "decode_tok_s": 4.3,
+    "decode_tok_s_wall": 1.93,
+    "ttft_ms_median": 6820.3,
+    "ttft_ms_p95": 6820.3,
+    "server": {
+      "model_path": "/tmp/xilinx-q2-6tok-models/lfm350-public-prepacked.gguf",
+      "total_slots": 4,
+      "build_info": "b0-unknown",
+      "chat_template": "{{- bos_token -}}\n{%- set keep_past_thinking = keep_past_thinking | default(false) -%}\n{%- set ns = namespace(system_prompt=\"\") -%}\n{%- if messages[0][\"role\"] == \"system\" -%}\n    {%- set sys_content = messages[0][\"content\"] -%}\n    {%- if sys_content is not string -%}\n        {%- for item in sys_content -%}\n            {%- if item[\"type\"] == \"text\" -%}\n                {%- set ns.system_prompt = ns.system_prompt + item[\"text\"] -%}\n            {%- endif -%}\n        {%- endfor -%}\n    {%- else -%}\n        {%- set ns.system_prompt = sys_content -%}\n    {%- endif -%}\n    {%- set messages = messages[1:] -%}\n{%- endif -%}\n{%- if tools -%}\n    {%- set ns.system_prompt = ns.system_prompt + (\"\\n\" if ns.system_prompt else \"\") + \"List of tools: [\" -%}\n    {%- for tool in tools -%}\n        {%- if tool is not string -%}\n            {%- set tool = tool | tojson -%}\n        {%- endif -%}\n        {%- set ns.system_prompt = ns.system_prompt + tool -%}\n        {%- if not loop.last -%}\n            {%- set ns.system_prompt = ns.system_prompt + \", \" -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {%- set ns.system_prompt = ns.system_prompt + \"]\" -%}\n{%- endif -%}\n{%- if ns.system_prompt -%}\n    {{- \"<|im_start|>system\\n\" + ns.system_prompt + \"<|im_end|>\\n\" -}}\n{%- endif -%}\n{%- set ns.last_assistant_index = -1 -%}\n{%- for message in messages -%}\n    {%- if message[\"role\"] == \"assistant\" -%}\n        {%- set ns.last_assistant_index = loop.index0 -%}\n    {%- endif -%}\n{%- endfor -%}\n{%- for message in messages -%}\n    {{- \"<|im_start|>\" + message[\"role\"] + \"\\n\" -}}\n    {%- set content = message[\"content\"] -%}\n    {%- if content is not string -%}\n        {%- set ns.content = \"\" -%}\n        {%- for item in content -%}\n            {%- if item[\"type\"] == \"image\" -%}\n                {%- set ns.content = ns.content + \"<image>\" -%}\n            {%- elif item[\"type\"] == \"text\" -%}\n                {%- set ns.content = ns.content + item[\"text\"] -%}\n            {%- else -%}\n                {%- set ns.content = ns.content + item | tojson -%}\n            {%- endif -%}\n        {%- endfor -%}\n        {%- set content = ns.content -%}\n    {%- endif -%}\n    {%- if message[\"role\"] == \"assistant\" and not keep_past_thinking and loop.index0 != ns.last_assistant_index -%}\n        {%- if \"</think>\" in content -%}\n            {%- set content = content.split(\"</think>\")[-1] | trim -%}\n        {%- endif -%}\n    {%- endif -%}\n    {{- content + \"<|im_end|>\\n\" -}}\n{%- endfor -%}\n{%- if add_generation_prompt -%}\n    {{- \"<|im_start|>assistant\\n\" -}}\n{%- endif -%}",
+      "n_ctx": 4096
+    }
+  },
+  "items": [
+    {
+      "task": "hellaswag",
+      "item_id": "?",
+      "score": 0.7743735207762693,
+      "raw_score": 0.7743735207762693,
+      "correct": true,
+      "detail": {
+        "method": "first_token",
+        "gold": 1,
+        "picked": 1,
+        "p_gold": 0.6481,
+        "probs": [
+          0.1444,
+          0.6481,
+          0.1425,
+          0.065
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 18.302747729991097,
+      "error": null
+    },
+    {
+      "task": "arc_easy",
+      "item_id": "Mercury_SC_409142",
+      "score": 0.6839488399729915,
+      "raw_score": 0.6839488399729915,
+      "correct": true,
+      "detail": {
+        "method": "first_token",
+        "gold": 3,
+        "picked": 3,
+        "p_gold": 0.5837,
+        "probs": [
+          0.1486,
+          0.1878,
+          0.0798,
+          0.5837
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 17.079571831971407,
+      "error": null
+    },
+    {
+      "task": "ifeval",
+      "item_id": "if02",
+      "score": 1.0,
+      "raw_score": 1.0,
+      "correct": true,
+      "detail": {
+        "checks": {
+          "all lowercase": true,
+          "15-120 words": true
+        },
+        "n_passed": 2,
+        "n_checks": 2,
+        "strict": true,
+        "output": "cats are versatile and can purore. they have a keen ability to sense and react to their surroundings."
+      },
+      "wall_s": 12.40815209998982,
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "schema_version": 3,
+  "team": "group-15-classroom",
+  "split": "public",
+  "timestamp": "2026-11-24T21:27:40",
+  "quality": {
+    "score_100": 38.4,
+    "points": 3.069,
+    "max_points": 8,
+    "items": 8,
+    "sections": {
+      "hellaswag": {
+        "n": 3,
+        "points": 0.139,
+        "pct": 4.63,
+        "raw_mean": -0.5675,
+        "accuracy_pct": 0.0,
+        "errors": 0
+      },
+      "arc_easy": {
+        "n": 3,
+        "points": 0.93,
+        "pct": 31.0,
+        "raw_mean": -0.477,
+        "accuracy_pct": 33.33,
+        "errors": 0
+      },
+      "ifeval": {
+        "n": 2,
+        "points": 2.0,
+        "pct": 100.0,
+        "raw_mean": 1.0,
+        "accuracy_pct": 100.0,
+        "errors": 0
+      }
+    },
+    "accuracy_pct": 37.5,
+    "abstentions": 0,
+    "errors": 0
+  },
+  "performance": {
+    "wall_clock_s": 187.87,
+    "load_s": 19.11,
+    "peak_rss_mb": 286.5,
+    "requests": 8,
+    "prompt_tokens": 574,
+    "generated_tokens": 66,
+    "prefill_tok_s": 4.32,
+    "decode_tok_s": 1.9,
+    "decode_tok_s_wall": 1.38,
+    "ttft_ms_median": 6503.4,
+    "ttft_ms_p95": 7134.4,
+    "server": {
+      "model_path": "/tmp/gemv2k-pt5.ljVj0S/models/LFM2.5-350M.i1-Q2_K.gguf",
+      "total_slots": 1,
+      "build_info": "b0-unknown",
+      "chat_template": "{{- bos_token -}}\n{%- set keep_past_thinking = keep_past_thinking | default(false) -%}\n{%- set ns = namespace(system_prompt=\"\") -%}\n{%- if messages[0][\"role\"] == \"system\" -%}\n    {%- set sys_content = messages[0][\"content\"] -%}\n    {%- if sys_content is not string -%}\n        {%- for item in sys_content -%}\n            {%- if item[\"type\"] == \"text\" -%}\n                {%- set ns.system_prompt = ns.system_prompt + item[\"text\"] -%}\n            {%- endif -%}\n        {%- endfor -%}\n    {%- else -%}\n        {%- set ns.system_prompt = sys_content -%}\n    {%- endif -%}\n    {%- set messages = messages[1:] -%}\n{%- endif -%}\n{%- if tools -%}\n    {%- set ns.system_prompt = ns.system_prompt + (\"\\n\" if ns.system_prompt else \"\") + \"List of tools: [\" -%}\n    {%- for tool in tools -%}\n        {%- if tool is not string -%}\n            {%- set tool = tool | tojson -%}\n        {%- endif -%}\n        {%- set ns.system_prompt = ns.system_prompt + tool -%}\n        {%- if not loop.last -%}\n            {%- set ns.system_prompt = ns.system_prompt + \", \" -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {%- set ns.system_prompt = ns.system_prompt + \"]\" -%}\n{%- endif -%}\n{%- if ns.system_prompt -%}\n    {{- \"<|im_start|>system\\n\" + ns.system_prompt + \"<|im_end|>\\n\" -}}\n{%- endif -%}\n{%- set ns.last_assistant_index = -1 -%}\n{%- for message in messages -%}\n    {%- if message[\"role\"] == \"assistant\" -%}\n        {%- set ns.last_assistant_index = loop.index0 -%}\n    {%- endif -%}\n{%- endfor -%}\n{%- for message in messages -%}\n    {{- \"<|im_start|>\" + message[\"role\"] + \"\\n\" -}}\n    {%- set content = message[\"content\"] -%}\n    {%- if content is not string -%}\n        {%- set ns.content = \"\" -%}\n        {%- for item in content -%}\n            {%- if item[\"type\"] == \"image\" -%}\n                {%- set ns.content = ns.content + \"<image>\" -%}\n            {%- elif item[\"type\"] == \"text\" -%}\n                {%- set ns.content = ns.content + item[\"text\"] -%}\n            {%- else -%}\n                {%- set ns.content = ns.content + item | tojson -%}\n            {%- endif -%}\n        {%- endfor -%}\n        {%- set content = ns.content -%}\n    {%- endif -%}\n    {%- if message[\"role\"] == \"assistant\" and not keep_past_thinking and loop.index0 != ns.last_assistant_index -%}\n        {%- if \"</think>\" in content -%}\n            {%- set content = content.split(\"</think>\")[-1] | trim -%}\n        {%- endif -%}\n    {%- endif -%}\n    {{- content + \"<|im_end|>\\n\" -}}\n{%- endfor -%}\n{%- if add_generation_prompt -%}\n    {{- \"<|im_start|>assistant\\n\" -}}\n{%- endif -%}",
+      "n_ctx": 512
+    }
+  },
+  "items": [
+    {
+      "task": "hellaswag",
+      "item_id": "?",
+      "score": 0.0,
+      "raw_score": -0.7563310874003724,
+      "correct": false,
+      "detail": {
+        "method": "first_token",
+        "gold": 2,
+        "picked": 3,
+        "p_gold": 0.1392,
+        "probs": [
+          0.0175,
+          0.0896,
+          0.1392,
+          0.7537
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 26.43848088796949,
+      "error": null
+    },
+    {
+      "task": "hellaswag",
+      "item_id": "?",
+      "score": 0.0,
+      "raw_score": -1.0848015244380682,
+      "correct": false,
+      "detail": {
+        "method": "first_token",
+        "gold": 1,
+        "picked": 3,
+        "p_gold": 0.0237,
+        "probs": [
+          0.0177,
+          0.0237,
+          0.2046,
+          0.7539
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 22.550297794979997,
+      "error": null
+    },
+    {
+      "task": "hellaswag",
+      "item_id": "?",
+      "score": 0.13875356609293565,
+      "raw_score": 0.13875356609293565,
+      "correct": false,
+      "detail": {
+        "method": "first_token",
+        "gold": 1,
+        "picked": 3,
+        "p_gold": 0.3312,
+        "probs": [
+          0.0435,
+          0.3312,
+          0.2866,
+          0.3387
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 18.58241721399827,
+      "error": null
+    },
+    {
+      "task": "arc_easy",
+      "item_id": "Mercury_182158",
+      "score": 0.0,
+      "raw_score": -1.1868855759762975,
+      "correct": false,
+      "detail": {
+        "method": "first_token",
+        "gold": 0,
+        "picked": 3,
+        "p_gold": 0.0281,
+        "probs": [
+          0.0281,
+          0.0398,
+          0.1056,
+          0.8264
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 16.705691007024143,
+      "error": null
+    },
+    {
+      "task": "arc_easy",
+      "item_id": "Mercury_SC_LBS10680",
+      "score": 0.0,
+      "raw_score": -1.1741858897581512,
+      "correct": false,
+      "detail": {
+        "method": "first_token",
+        "gold": 0,
+        "picked": 3,
+        "p_gold": 0.0112,
+        "probs": [
+          0.0112,
+          0.0102,
+          0.1943,
+          0.7843
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 16.87039741699118,
+      "error": null
+    },
+    {
+      "task": "arc_easy",
+      "item_id": "Mercury_SC_409142",
+      "score": 0.9299382955735561,
+      "raw_score": 0.9299382955735561,
+      "correct": true,
+      "detail": {
+        "method": "first_token",
+        "gold": 3,
+        "picked": 3,
+        "p_gold": 0.805,
+        "probs": [
+          0.0301,
+          0.0782,
+          0.0867,
+          0.805
+        ],
+        "n_floored": 0
+      },
+      "wall_s": 19.201886321010534,
+      "error": null
+    },
+    {
+      "task": "ifeval",
+      "item_id": "if01",
+      "score": 1.0,
+      "raw_score": 1.0,
+      "correct": true,
+      "detail": {
+        "checks": {
+          "3 sentences": true,
+          "no commas": true
+        },
+        "n_passed": 2,
+        "n_checks": 2,
+        "strict": true,
+        "output": "The ocean is vast and alive.  \nIts depths stretch from shallow shores to the deepest trenches.  \nIt has a constant rhythm that eases with the seasons.  "
+      },
+      "wall_s": 26.292310826014727,
+      "error": null
+    },
+    {
+      "task": "ifeval",
+      "item_id": "if02",
+      "score": 1.0,
+      "raw_score": 1.0,
+      "correct": true,
+      "detail": {
+        "checks": {
+          "all lowercase": true,
+          "15-120 words": true
+        },
+        "n_passed": 2,
+        "n_checks": 2,
+        "strict": true,
+        "output": "cats are among the most common and intelligent animals. they have a keen ability to learn and are known for their patience."
+      },
+      "wall_s": 21.55090366594959,
+      "error": null
+    }
+  ]
+}
