@@ -1,0 +1,937 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2022.2 (lin64) Build 3671981 Fri Oct 14 04:59:54 MDT 2022
+| Date              : Wed Dec  2 10:34:39 2026
+| Host              : mario.ece.utexas.edu running 64-bit Red Hat Enterprise Linux release 8.10 (Ootpa)
+| Command           : report_timing_summary -delay_type min_max -report_unconstrained -file /misc/scratch/kl38888/llama-fpga-accelerator/hls/gemv-q3/impl-q6/retry-250mhz/reports/timing-postroute.rpt
+| Design            : Ultra96_Design_wrapper
+| Device            : xczu3eg-sbva484
+| Speed File        : -1  PRODUCTION 1.30 05-15-2022
+| Temperature Grade : I
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Summary Report
+
+------------------------------------------------------------------------------------------------
+| Timer Settings
+| --------------
+------------------------------------------------------------------------------------------------
+
+  Enable Multi Corner Analysis               :  Yes
+  Enable Pessimism Removal                   :  Yes
+  Pessimism Removal Resolution               :  Nearest Common Node
+  Enable Input Delay Default Clock           :  No
+  Enable Preset / Clear Arcs                 :  No
+  Disable Flight Delays                      :  No
+  Ignore I/O Paths                           :  No
+  Timing Early Launch at Borrowing Latches   :  No
+  Borrow Time for Max Delay Exceptions       :  Yes
+  Merge Timing Exceptions                    :  Yes
+
+  Corner  Analyze    Analyze    
+  Name    Max Paths  Min Paths  
+  ------  ---------  ---------  
+  Slow    Yes        Yes        
+  Fast    Yes        Yes        
+
+
+------------------------------------------------------------------------------------------------
+| Report Methodology
+| ------------------
+------------------------------------------------------------------------------------------------
+
+No report available as report_methodology has not been run prior. Run report_methodology on the current design for the summary of methodology violations.
+
+
+
+check_timing report
+
+Table of Contents
+-----------------
+1. checking no_clock (0)
+2. checking constant_clock (0)
+3. checking pulse_width_clock (0)
+4. checking unconstrained_internal_endpoints (0)
+5. checking no_input_delay (0)
+6. checking no_output_delay (0)
+7. checking multiple_clock (0)
+8. checking generated_clocks (0)
+9. checking loops (0)
+10. checking partial_input_delay (0)
+11. checking partial_output_delay (0)
+12. checking latch_loops (0)
+
+1. checking no_clock (0)
+------------------------
+ There are 0 register/latch pins with no clock.
+
+
+2. checking constant_clock (0)
+------------------------------
+ There are 0 register/latch pins with constant_clock.
+
+
+3. checking pulse_width_clock (0)
+---------------------------------
+ There are 0 register/latch pins which need pulse_width check
+
+
+4. checking unconstrained_internal_endpoints (0)
+------------------------------------------------
+ There are 0 pins that are not constrained for maximum delay.
+
+ There are 0 pins that are not constrained for maximum delay due to constant clock.
+
+
+5. checking no_input_delay (0)
+------------------------------
+ There are 0 input ports with no input delay specified.
+
+ There are 0 input ports with no input delay but user has a false path constraint.
+
+
+6. checking no_output_delay (0)
+-------------------------------
+ There are 0 ports with no output delay specified.
+
+ There are 0 ports with no output delay but user has a false path constraint
+
+ There are 0 ports with no output delay but with a timing clock defined on it or propagating through it
+
+
+7. checking multiple_clock (0)
+------------------------------
+ There are 0 register/latch pins with multiple clocks.
+
+
+8. checking generated_clocks (0)
+--------------------------------
+ There are 0 generated clocks that are not connected to a clock source.
+
+
+9. checking loops (0)
+---------------------
+ There are 0 combinational loops in the design.
+
+
+10. checking partial_input_delay (0)
+------------------------------------
+ There are 0 input ports with partial input delay specified.
+
+
+11. checking partial_output_delay (0)
+-------------------------------------
+ There are 0 ports with partial output delay specified.
+
+
+12. checking latch_loops (0)
+----------------------------
+ There are 0 combinational latch loops in the design through latch input
+
+
+
+------------------------------------------------------------------------------------------------
+| Design Timing Summary
+| ---------------------
+------------------------------------------------------------------------------------------------
+
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+      0.228        0.000                      0               213364        0.009        0.000                      0               213364        0.500        0.000                       0                 67750  
+
+
+All user specified timing constraints are met.
+
+
+------------------------------------------------------------------------------------------------
+| Clock Summary
+| -------------
+------------------------------------------------------------------------------------------------
+
+Clock                                   Waveform(ns)         Period(ns)      Frequency(MHz)
+-----                                   ------------         ----------      --------------
+clk_pl_0                                {0.000 5.000}        10.000          100.000         
+  clk_out1_Ultra96_Design_q3_clk_wiz_0  {0.000 2.000}        4.000           250.000         
+
+
+------------------------------------------------------------------------------------------------
+| Intra Clock Table
+| -----------------
+------------------------------------------------------------------------------------------------
+
+Clock                                       WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+-----                                       -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+clk_pl_0                                                                                                                                                                                  2.000        0.000                       0                     1  
+  clk_out1_Ultra96_Design_q3_clk_wiz_0        0.228        0.000                      0               213172        0.009        0.000                      0               213172        0.500        0.000                       0                 67749  
+
+
+------------------------------------------------------------------------------------------------
+| Inter Clock Table
+| -----------------
+------------------------------------------------------------------------------------------------
+
+From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
+
+
+------------------------------------------------------------------------------------------------
+| Other Path Groups Table
+| -----------------------
+------------------------------------------------------------------------------------------------
+
+Path Group                            From Clock                            To Clock                                  WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------                            ----------                            --------                                  -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
+**async_default**                     clk_out1_Ultra96_Design_q3_clk_wiz_0  clk_out1_Ultra96_Design_q3_clk_wiz_0        2.166        0.000                      0                  192        0.196        0.000                      0                  192  
+
+
+------------------------------------------------------------------------------------------------
+| User Ignored Path Table
+| -----------------------
+------------------------------------------------------------------------------------------------
+
+Path Group                            From Clock                            To Clock                            
+----------                            ----------                            --------                            
+(none)                                                                      clk_out1_Ultra96_Design_q3_clk_wiz_0  
+(none)                                clk_out1_Ultra96_Design_q3_clk_wiz_0  clk_out1_Ultra96_Design_q3_clk_wiz_0  
+
+
+------------------------------------------------------------------------------------------------
+| Unconstrained Path Table
+| ------------------------
+------------------------------------------------------------------------------------------------
+
+Path Group                            From Clock                            To Clock                            
+----------                            ----------                            --------                            
+(none)                                                                      clk_out1_Ultra96_Design_q3_clk_wiz_0  
+
+
+------------------------------------------------------------------------------------------------
+| Timing Details
+| --------------
+------------------------------------------------------------------------------------------------
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_pl_0
+  To Clock:  clk_pl_0
+
+Setup :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+Hold  :           NA  Failing Endpoints,  Worst Slack           NA  ,  Total Violation           NA
+PW    :            0  Failing Endpoints,  Worst Slack        2.000ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         clk_pl_0
+Waveform(ns):       { 0.000 5.000 }
+Period(ns):         10.000
+Sources:            { Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0] }
+
+Check Type        Corner  Lib Pin            Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location   Pin
+Min Period        n/a     MMCME4_ADV/CLKIN1  n/a            1.250         10.000      8.750      MMCM_X0Y2  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKIN1
+Max Period        n/a     MMCME4_ADV/CLKIN1  n/a            100.000       10.000      90.000     MMCM_X0Y2  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKIN1
+Low Pulse Width   Slow    MMCME4_ADV/CLKIN1  n/a            3.000         5.000       2.000      MMCM_X0Y2  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKIN1
+High Pulse Width  Slow    MMCME4_ADV/CLKIN1  n/a            3.000         5.000       2.000      MMCM_X0Y2  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKIN1
+
+
+
+---------------------------------------------------------------------------------------------------
+From Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+  To Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+
+Setup :            0  Failing Endpoints,  Worst Slack        0.228ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.009ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        0.500ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.228ns  (required time - arrival time)
+  Source:                 Ultra96_Design_i/gemv_q2k_u96_0/inst/yq_V_U/ram_reg_0/CLKARDCLK
+                            (rising edge-triggered cell RAMB36E2 clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Destination:            Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_84u_s_fu_375/dot_blocks_84u_U0/grp_dot_blocks_84u_Pipeline_VITIS_LOOP_289_1_fu_82/mac_muladd_8s_3ns_11s_12_4_1_U152/gemv_q2k_u96_mac_muladd_8s_3ns_11s_12_4_1_DSP48_0_U/m_reg_reg/DSP_A_B_DATA_INST/A[15]
+                            (rising edge-triggered cell DSP_A_B_DATA clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             clk_out1_Ultra96_Design_q3_clk_wiz_0
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            4.000ns  (clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@4.000ns - clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@0.000ns)
+  Data Path Delay:        3.172ns  (logic 0.899ns (28.341%)  route 2.273ns (71.659%))
+  Logic Levels:           0  
+  Clock Path Skew:        -0.229ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.261ns = ( 8.261 - 4.000 ) 
+    Source Clock Delay      (SCD):    4.118ns
+    Clock Pessimism Removal (CPR):    -0.372ns
+  Clock Uncertainty:      0.061ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.098ns
+    Phase Error              (PE):    0.000ns
+  Clock Net Delay (Source):      2.333ns (routing 1.044ns, distribution 1.289ns)
+  Clock Net Delay (Destination): 1.951ns (routing 0.948ns, distribution 1.003ns)
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.178     0.178    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.029     0.207 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.399     1.606    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.106     1.500 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.257     1.757    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.028     1.785 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       2.333     4.118    Ultra96_Design_i/gemv_q2k_u96_0/inst/yq_V_U/ap_clk
+    RAMB36_X3Y19         RAMB36E2                                     r  Ultra96_Design_i/gemv_q2k_u96_0/inst/yq_V_U/ram_reg_0/CLKARDCLK
+  -------------------------------------------------------------------    -------------------
+    RAMB36_X3Y19         RAMB36E2 (Prop_RAMB36E2_RAMB36_CLKARDCLK_DOUTBDOUT[7])
+                                                      0.899     5.017 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/yq_V_U/ram_reg_0/DOUTBDOUT[7]
+                         net (fo=47, routed)          2.273     7.290    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_84u_s_fu_375/dot_blocks_84u_U0/grp_dot_blocks_84u_Pipeline_VITIS_LOOP_289_1_fu_82/mac_muladd_8s_3ns_11s_12_4_1_U152/gemv_q2k_u96_mac_muladd_8s_3ns_11s_12_4_1_DSP48_0_U/m_reg_reg/A[15]
+    DSP48E2_X0Y30        DSP_A_B_DATA                                 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_84u_s_fu_375/dot_blocks_84u_U0/grp_dot_blocks_84u_Pipeline_VITIS_LOOP_289_1_fu_82/mac_muladd_8s_3ns_11s_12_4_1_U152/gemv_q2k_u96_mac_muladd_8s_3ns_11s_12_4_1_DSP48_0_U/m_reg_reg/DSP_A_B_DATA_INST/A[15]
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      4.000     4.000 r  
+    PS8_X0Y0             PS8                          0.000     4.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.140     4.140    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.027     4.167 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.247     5.414    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.644     6.058 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.228     6.286    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.024     6.310 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.951     8.261    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_84u_s_fu_375/dot_blocks_84u_U0/grp_dot_blocks_84u_Pipeline_VITIS_LOOP_289_1_fu_82/mac_muladd_8s_3ns_11s_12_4_1_U152/gemv_q2k_u96_mac_muladd_8s_3ns_11s_12_4_1_DSP48_0_U/m_reg_reg/CLK
+    DSP48E2_X0Y30        DSP_A_B_DATA                                 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_84u_s_fu_375/dot_blocks_84u_U0/grp_dot_blocks_84u_Pipeline_VITIS_LOOP_289_1_fu_82/mac_muladd_8s_3ns_11s_12_4_1_U152/gemv_q2k_u96_mac_muladd_8s_3ns_11s_12_4_1_DSP48_0_U/m_reg_reg/DSP_A_B_DATA_INST/CLK
+                         clock pessimism             -0.372     7.890    
+                         clock uncertainty           -0.061     7.829    
+    DSP48E2_X0Y30        DSP_A_B_DATA (Setup_DSP_A_B_DATA_DSP48E2_CLK_A[15])
+                                                     -0.311     7.518    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_84u_s_fu_375/dot_blocks_84u_U0/grp_dot_blocks_84u_Pipeline_VITIS_LOOP_289_1_fu_82/mac_muladd_8s_3ns_11s_12_4_1_U152/gemv_q2k_u96_mac_muladd_8s_3ns_11s_12_4_1_DSP48_0_U/m_reg_reg/DSP_A_B_DATA_INST
+  -------------------------------------------------------------------
+                         required time                          7.518    
+                         arrival time                          -7.290    
+  -------------------------------------------------------------------
+                         slack                                  0.228    
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.009ns  (arrival time - required time)
+  Source:                 Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/bus_read/rs_rdata/data_p1_reg[9]/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Destination:            Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/load_unit/buff_rdata/U_fifo_mem/mem_reg_bram_2/DINADIN[9]
+                            (rising edge-triggered cell RAMB36E2 clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             clk_out1_Ultra96_Design_q3_clk_wiz_0
+  Path Type:              Hold (Min at Slow Process Corner)
+  Requirement:            0.000ns  (clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@0.000ns - clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@0.000ns)
+  Data Path Delay:        0.213ns  (logic 0.069ns (32.466%)  route 0.144ns (67.534%))
+  Logic Levels:           0  
+  Clock Path Skew:        0.232ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    4.161ns
+    Source Clock Delay      (SCD):    4.295ns
+    Clock Pessimism Removal (CPR):    -0.366ns
+  Clock Net Delay (Source):      1.985ns (routing 0.948ns, distribution 1.037ns)
+  Clock Net Delay (Destination): 2.376ns (routing 1.044ns, distribution 1.332ns)
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.140     0.140    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.027     0.167 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.247     1.414    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.644     2.058 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.228     2.286    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.024     2.310 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.985     4.295    Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/bus_read/rs_rdata/ap_clk
+    SLICE_X37Y87         FDRE                                         r  Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/bus_read/rs_rdata/data_p1_reg[9]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X37Y87         FDRE (Prop_AFF_SLICEM_C_Q)
+                                                      0.069     4.364 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/bus_read/rs_rdata/data_p1_reg[9]/Q
+                         net (fo=4, routed)           0.144     4.508    Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/load_unit/buff_rdata/U_fifo_mem/din[9]
+    RAMB36_X4Y17         RAMB36E2                                     r  Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/load_unit/buff_rdata/U_fifo_mem/mem_reg_bram_2/DINADIN[9]
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.178     0.178    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.029     0.207 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.399     1.606    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.106     1.500 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.257     1.757    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.028     1.785 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       2.376     4.161    Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/load_unit/buff_rdata/U_fifo_mem/ap_clk
+    RAMB36_X4Y17         RAMB36E2                                     r  Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/load_unit/buff_rdata/U_fifo_mem/mem_reg_bram_2/CLKARDCLK
+                         clock pessimism              0.366     4.527    
+    RAMB36_X4Y17         RAMB36E2 (Hold_RAMB36E2_RAMB36_CLKARDCLK_DINADIN[9])
+                                                     -0.029     4.498    Ultra96_Design_i/gemv_q2k_u96_0/inst/gmem0_m_axi_U/load_unit/buff_rdata/U_fifo_mem/mem_reg_bram_2
+  -------------------------------------------------------------------
+                         required time                         -4.498    
+                         arrival time                           4.508    
+  -------------------------------------------------------------------
+                         slack                                  0.009    
+
+
+
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         clk_out1_Ultra96_Design_q3_clk_wiz_0
+Waveform(ns):       { 0.000 2.000 }
+Period(ns):         4.000
+Sources:            { Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0 }
+
+Check Type        Corner  Lib Pin          Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location  Pin
+Min Period        n/a     PS8/MAXIGP0ACLK  n/a            3.000         4.000       1.000      PS8_X0Y0  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/MAXIGP0ACLK
+Low Pulse Width   Slow    PS8/MAXIGP0ACLK  n/a            1.500         2.000       0.500      PS8_X0Y0  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/MAXIGP0ACLK
+High Pulse Width  Slow    PS8/MAXIGP0ACLK  n/a            1.500         2.000       0.500      PS8_X0Y0  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/MAXIGP0ACLK
+
+
+
+---------------------------------------------------------------------------------------------------
+Path Group:  **async_default**
+From Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+  To Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+
+Setup :            0  Failing Endpoints,  Worst Slack        2.166ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.196ns,  Total Violation        0.000ns
+---------------------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             2.166ns  (required time - arrival time)
+  Source:                 Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.rst_wr_reg2_inst/arststages_ff_reg[1]/C
+                            (rising edge-triggered cell FDPE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Destination:            Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.wr/wpntr/gcc0.gc0.count_reg[0]/PRE
+                            (recovery check against rising-edge clock clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             **async_default**
+  Path Type:              Recovery (Max at Slow Process Corner)
+  Requirement:            4.000ns  (clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@4.000ns - clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@0.000ns)
+  Data Path Delay:        1.606ns  (logic 0.245ns (15.252%)  route 1.361ns (84.748%))
+  Logic Levels:           1  (LUT3=1)
+  Clock Path Skew:        -0.096ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.258ns = ( 8.258 - 4.000 ) 
+    Source Clock Delay      (SCD):    3.984ns
+    Clock Pessimism Removal (CPR):    -0.369ns
+  Clock Uncertainty:      0.061ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.098ns
+    Phase Error              (PE):    0.000ns
+  Clock Net Delay (Source):      2.199ns (routing 1.044ns, distribution 1.155ns)
+  Clock Net Delay (Destination): 1.948ns (routing 0.948ns, distribution 1.000ns)
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.178     0.178    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.029     0.207 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.399     1.606    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.106     1.500 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.257     1.757    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.028     1.785 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       2.199     3.984    Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.rst_wr_reg2_inst/dest_clk
+    SLICE_X16Y50         FDPE                                         r  Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.rst_wr_reg2_inst/arststages_ff_reg[1]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X16Y50         FDPE (Prop_AFF2_SLICEM_C_Q)
+                                                      0.097     4.081 f  Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.rst_wr_reg2_inst/arststages_ff_reg[1]/Q
+                         net (fo=3, routed)           0.526     4.607    Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.rst_wr_reg2
+    SLICE_X10Y49         LUT3 (Prop_C6LUT_SLICEL_I2_O)
+                                                      0.148     4.755 f  Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/gpregsm1.curr_fwft_state[1]_i_2/O
+                         net (fo=32, routed)          0.835     5.590    Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.wr/wpntr/AR[0]
+    SLICE_X12Y46         FDPE                                         f  Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.wr/wpntr/gcc0.gc0.count_reg[0]/PRE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      4.000     4.000 r  
+    PS8_X0Y0             PS8                          0.000     4.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.140     4.140    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.027     4.167 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.247     5.414    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.644     6.058 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.228     6.286    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.024     6.310 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.948     8.258    Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.wr/wpntr/clk
+    SLICE_X12Y46         FDPE                                         r  Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.wr/wpntr/gcc0.gc0.count_reg[0]/C
+                         clock pessimism             -0.369     7.889    
+                         clock uncertainty           -0.061     7.828    
+    SLICE_X12Y46         FDPE (Recov_BFF2_SLICEL_C_PRE)
+                                                     -0.072     7.756    Ultra96_Design_i/ps8_0_axi_periph/s01_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.wr/wpntr/gcc0.gc0.count_reg[0]
+  -------------------------------------------------------------------
+                         required time                          7.756    
+                         arrival time                          -5.590    
+  -------------------------------------------------------------------
+                         slack                                  2.166    
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack (MET) :             0.196ns  (arrival time - required time)
+  Source:                 Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.gcc_rst.sckt_wr_rst_cc_reg[1]/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Destination:            Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.rd/gr1.gr1_int.rfwft/aempty_fwft_fb_i_reg/PRE
+                            (removal check against rising-edge clock clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             **async_default**
+  Path Type:              Removal (Min at Fast Process Corner)
+  Requirement:            0.000ns  (clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@0.000ns - clk_out1_Ultra96_Design_q3_clk_wiz_0 rise@0.000ns)
+  Data Path Delay:        0.224ns  (logic 0.080ns (35.793%)  route 0.144ns (64.207%))
+  Logic Levels:           1  (LUT3=1)
+  Clock Path Skew:        0.047ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    2.068ns
+    Source Clock Delay      (SCD):    2.320ns
+    Clock Pessimism Removal (CPR):    -0.299ns
+  Clock Net Delay (Source):      1.113ns (routing 0.529ns, distribution 0.584ns)
+  Clock Net Delay (Destination): 1.255ns (routing 0.591ns, distribution 0.664ns)
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.094     0.094    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.017     0.111 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           0.703     0.814    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.230     1.044 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.146     1.190    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.017     1.207 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.113     2.320    Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/clk
+    SLICE_X6Y30          FDRE                                         r  Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.gcc_rst.sckt_wr_rst_cc_reg[1]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X6Y30          FDRE (Prop_CFF_SLICEL_C_Q)
+                                                      0.039     2.359 f  Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.gcc_rst.sckt_wr_rst_cc_reg[1]/Q
+                         net (fo=2, routed)           0.050     2.408    Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/ngwrdrst.grst.g7serrst.gnsckt_wrst.gcc_rst.sckt_wr_rst_cc[1]
+    SLICE_X6Y30          LUT3 (Prop_E6LUT_SLICEL_I0_O)
+                                                      0.041     2.449 f  Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/rstblk/gpregsm1.curr_fwft_state[1]_i_2/O
+                         net (fo=32, routed)          0.094     2.543    Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.rd/gr1.gr1_int.rfwft/gpregsm1.user_valid_reg_0
+    SLICE_X7Y30          FDPE                                         f  Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.rd/gr1.gr1_int.rfwft/aempty_fwft_fb_i_reg/PRE
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.120     0.120    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.018     0.138 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           0.785     0.923    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.295     0.628 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.166     0.794    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.019     0.813 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.255     2.068    Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.rd/gr1.gr1_int.rfwft/clk
+    SLICE_X7Y30          FDPE                                         r  Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.rd/gr1.gr1_int.rfwft/aempty_fwft_fb_i_reg/C
+                         clock pessimism              0.299     2.367    
+    SLICE_X7Y30          FDPE (Remov_AFF_SLICEL_C_PRE)
+                                                     -0.020     2.347    Ultra96_Design_i/ps8_0_axi_periph/s00_couplers/auto_ds/inst/gen_downsizer.gen_simple_downsizer.axi_downsizer_inst/USE_WRITE.write_addr_inst/cmd_queue/inst/fifo_gen_inst/inst_fifo_gen/gconvfifo.rf/grf.rf/gntv_or_sync_fifo.gl0.rd/gr1.gr1_int.rfwft/aempty_fwft_fb_i_reg
+  -------------------------------------------------------------------
+                         required time                         -2.347    
+                         arrival time                           2.543    
+  -------------------------------------------------------------------
+                         slack                                  0.196    
+
+
+
+
+
+--------------------------------------------------------------------------------------
+Path Group:  (none)
+From Clock:  
+  To Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+
+Max Delay             1 Endpoint
+Min Delay             1 Endpoint
+--------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack:                    inf
+  Source:                 Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/EMIOGPIOO[95]
+                            (internal pin)
+  Destination:            Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/D
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             (none)
+  Path Type:              Setup (Max at Slow Process Corner)
+  Data Path Delay:        2.261ns  (logic 0.100ns (4.423%)  route 2.161ns (95.577%))
+  Logic Levels:           1  (LUT1=1)
+  Clock Uncertainty:      0.142ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.050ns
+    Discrete Jitter          (DJ):    0.097ns
+    Phase Error              (PE):    0.087ns
+  Clock Net Delay (Destination): 1.927ns (routing 0.948ns, distribution 0.979ns)
+  Timing Exception:       False Path
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    PS8_X0Y0             PS8                          0.000     0.000 f  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/EMIOGPIOO[95]
+                         net (fo=2, routed)           1.766     1.766    Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/ext_reset_in
+    SLICE_X13Y30         LUT1 (Prop_B6LUT_SLICEL_I0_O)
+                                                      0.100     1.866 r  Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to_i_1/O
+                         net (fo=1, routed)           0.395     2.261    Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/exr_d1
+    SLICE_X13Y23         FDRE                                         r  Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.140     0.140    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.027     0.167 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.247     1.414    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.644     2.058 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.228     2.286    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.024     2.310 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.927     4.237    Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/slowest_sync_clk
+    SLICE_X13Y23         FDRE                                         r  Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/C
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack:                    inf
+  Source:                 Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/EMIOGPIOO[95]
+                            (internal pin)
+  Destination:            Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/D
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             (none)
+  Path Type:              Hold (Min at Fast Process Corner)
+  Data Path Delay:        1.010ns  (logic 0.036ns (3.565%)  route 0.974ns (96.435%))
+  Logic Levels:           1  (LUT1=1)
+  Clock Uncertainty:      0.142ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.050ns
+    Discrete Jitter          (DJ):    0.097ns
+    Phase Error              (PE):    0.087ns
+  Clock Net Delay (Destination): 1.248ns (routing 0.591ns, distribution 0.657ns)
+  Timing Exception:       False Path
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    PS8_X0Y0             PS8                          0.000     0.000 f  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/EMIOGPIOO[95]
+                         net (fo=2, routed)           0.828     0.828    Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/ext_reset_in
+    SLICE_X13Y30         LUT1 (Prop_B6LUT_SLICEL_I0_O)
+                                                      0.036     0.864 r  Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to_i_1/O
+                         net (fo=1, routed)           0.146     1.010    Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/exr_d1
+    SLICE_X13Y23         FDRE                                         r  Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.120     0.120    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.018     0.138 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           0.785     0.923    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.295     0.628 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.166     0.794    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.019     0.813 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.248     2.061    Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/slowest_sync_clk
+    SLICE_X13Y23         FDRE                                         r  Ultra96_Design_i/rst_ps8_0_100M/U0/EXT_LPF/ACTIVE_LOW_EXT.ACT_LO_EXT/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/C
+
+
+
+
+
+--------------------------------------------------------------------------------------
+Path Group:  (none)
+From Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+  To Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+
+Max Delay            97 Endpoints
+Min Delay            97 Endpoints
+--------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack:                    inf
+  Source:                 Ultra96_Design_i/rst_ps8_0_100M/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Destination:            Ultra96_Design_i/axi_smc_3/inst/clk_map/psr_aclk/U0/EXT_LPF/ACTIVE_LOW_AUX.ACT_LO_AUX/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/D
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             (none)
+  Path Type:              Setup (Max at Slow Process Corner)
+  Data Path Delay:        1.683ns  (logic 0.196ns (11.648%)  route 1.487ns (88.352%))
+  Logic Levels:           1  (LUT1=1)
+  Clock Path Skew:        0.344ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.292ns
+    Source Clock Delay      (SCD):    3.948ns
+    Clock Pessimism Removal (CPR):    0.000ns
+  Clock Uncertainty:      0.061ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.098ns
+    Phase Error              (PE):    0.000ns
+  Clock Net Delay (Source):      2.163ns (routing 1.044ns, distribution 1.119ns)
+  Clock Net Delay (Destination): 1.982ns (routing 0.948ns, distribution 1.034ns)
+  Timing Exception:       False Path
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.178     0.178    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.029     0.207 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.399     1.606    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.106     1.500 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.257     1.757    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.028     1.785 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       2.163     3.948    Ultra96_Design_i/rst_ps8_0_100M/U0/slowest_sync_clk
+    SLICE_X15Y37         FDRE                                         r  Ultra96_Design_i/rst_ps8_0_100M/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X15Y37         FDRE (Prop_DFF2_SLICEL_C_Q)
+                                                      0.098     4.046 f  Ultra96_Design_i/rst_ps8_0_100M/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/Q
+                         net (fo=16, routed)          1.308     5.353    Ultra96_Design_i/axi_smc_3/inst/clk_map/psr_aclk/U0/EXT_LPF/ACTIVE_LOW_AUX.ACT_LO_AUX/aresetn
+    SLICE_X1Y138         LUT1 (Prop_F6LUT_SLICEM_I0_O)
+                                                      0.098     5.451 r  Ultra96_Design_i/axi_smc_3/inst/clk_map/psr_aclk/U0/EXT_LPF/ACTIVE_LOW_AUX.ACT_LO_AUX/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to_i_1/O
+                         net (fo=1, routed)           0.179     5.630    Ultra96_Design_i/axi_smc_3/inst/clk_map/psr_aclk/U0/EXT_LPF/ACTIVE_LOW_AUX.ACT_LO_AUX/asr_d1
+    SLICE_X1Y140         FDRE                                         r  Ultra96_Design_i/axi_smc_3/inst/clk_map/psr_aclk/U0/EXT_LPF/ACTIVE_LOW_AUX.ACT_LO_AUX/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.140     0.140    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.027     0.167 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.247     1.414    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.644     2.058 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.228     2.286    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.024     2.310 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.982     4.292    Ultra96_Design_i/axi_smc_3/inst/clk_map/psr_aclk/U0/EXT_LPF/ACTIVE_LOW_AUX.ACT_LO_AUX/aclk
+    SLICE_X1Y140         FDRE                                         r  Ultra96_Design_i/axi_smc_3/inst/clk_map/psr_aclk/U0/EXT_LPF/ACTIVE_LOW_AUX.ACT_LO_AUX/GENERATE_LEVEL_P_S_CDC.SINGLE_BIT.CROSS_PLEVEL_IN2SCNDRY_IN_cdc_to/C
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack:                    inf
+  Source:                 Ultra96_Design_i/axi_smc/inst/clk_map/psr_aclk/U0/ACTIVE_LOW_BSR_OUT_DFF[0].FDRE_BSR_N/C
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Destination:            Ultra96_Design_i/axi_smc/inst/s00_nodes/s00_r_node/inst/s_sc_xpm_cdc_async_rst_inst/arststages_ff_reg[0]/CLR
+                            (removal check against rising-edge clock clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             (none)
+  Path Type:              Removal (Min at Fast Process Corner)
+  Data Path Delay:        0.132ns  (logic 0.039ns (29.617%)  route 0.093ns (70.383%))
+  Logic Levels:           0  
+  Clock Path Skew:        -0.256ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    2.079ns
+    Source Clock Delay      (SCD):    2.335ns
+    Clock Pessimism Removal (CPR):    -0.000ns
+  Clock Uncertainty:      0.061ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.098ns
+    Phase Error              (PE):    0.000ns
+  Clock Net Delay (Source):      1.128ns (routing 0.529ns, distribution 0.599ns)
+  Clock Net Delay (Destination): 1.266ns (routing 0.591ns, distribution 0.675ns)
+  Timing Exception:       False Path
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.094     0.094    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.017     0.111 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           0.703     0.814    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.230     1.044 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.146     1.190    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.017     1.207 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.128     2.335    Ultra96_Design_i/axi_smc/inst/clk_map/psr_aclk/U0/aclk
+    SLICE_X10Y0          FDRE                                         r  Ultra96_Design_i/axi_smc/inst/clk_map/psr_aclk/U0/ACTIVE_LOW_BSR_OUT_DFF[0].FDRE_BSR_N/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X10Y0          FDRE (Prop_HFF_SLICEL_C_Q)
+                                                      0.039     2.374 r  Ultra96_Design_i/axi_smc/inst/clk_map/psr_aclk/U0/ACTIVE_LOW_BSR_OUT_DFF[0].FDRE_BSR_N/Q
+                         net (fo=18, routed)          0.093     2.466    Ultra96_Design_i/axi_smc/inst/s00_nodes/s00_r_node/inst/s_sc_xpm_cdc_async_rst_inst/src_arst
+    SLICE_X5Y0           FDCE                                         f  Ultra96_Design_i/axi_smc/inst/s00_nodes/s00_r_node/inst/s_sc_xpm_cdc_async_rst_inst/arststages_ff_reg[0]/CLR  (IS_INVERTED)
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.120     0.120    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.018     0.138 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           0.785     0.923    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.295     0.628 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.166     0.794    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.019     0.813 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.266     2.079    Ultra96_Design_i/axi_smc/inst/s00_nodes/s00_r_node/inst/s_sc_xpm_cdc_async_rst_inst/dest_clk
+    SLICE_X5Y0           FDCE                                         r  Ultra96_Design_i/axi_smc/inst/s00_nodes/s00_r_node/inst/s_sc_xpm_cdc_async_rst_inst/arststages_ff_reg[0]/C
+
+
+
+
+
+--------------------------------------------------------------------------------------
+Path Group:  (none)
+From Clock:  
+  To Clock:  clk_out1_Ultra96_Design_q3_clk_wiz_0
+
+Max Delay            69 Endpoints
+Min Delay            69 Endpoints
+--------------------------------------------------------------------------------------
+
+
+Max Delay Paths
+--------------------------------------------------------------------------------------
+Slack:                    inf
+  Source:                 Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_A_B_DATA_INST/B2_DATA[9]
+                            (internal pin)
+  Destination:            Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/buff0_reg[10]/D
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             (none)
+  Path Type:              Setup (Max at Slow Process Corner)
+  Data Path Delay:        3.100ns  (logic 1.728ns (55.742%)  route 1.372ns (44.258%))
+  Logic Levels:           5  (DSP_ALU=1 DSP_M_DATA=1 DSP_MULTIPLIER=1 DSP_OUTPUT=1 DSP_PREADD_DATA=1)
+  Clock Uncertainty:      0.142ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.050ns
+    Discrete Jitter          (DJ):    0.097ns
+    Phase Error              (PE):    0.087ns
+  Clock Net Delay (Destination): 2.008ns (routing 0.948ns, distribution 1.060ns)
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    DSP48E2_X2Y16        DSP_A_B_DATA                 0.000     0.000 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_A_B_DATA_INST/B2_DATA[9]
+                         net (fo=1, routed)           0.000     0.000    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_A_B_DATA.B2_DATA<9>
+    DSP48E2_X2Y16        DSP_PREADD_DATA (Prop_DSP_PREADD_DATA_DSP48E2_B2_DATA[9]_B2B1[9])
+                                                      0.092     0.092 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_PREADD_DATA_INST/B2B1[9]
+                         net (fo=1, routed)           0.000     0.092    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_PREADD_DATA.B2B1<9>
+    DSP48E2_X2Y16        DSP_MULTIPLIER (Prop_DSP_MULTIPLIER_DSP48E2_B2B1[9]_U[10])
+                                                      0.737     0.829 f  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_MULTIPLIER_INST/U[10]
+                         net (fo=1, routed)           0.000     0.829    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_MULTIPLIER.U<10>
+    DSP48E2_X2Y16        DSP_M_DATA (Prop_DSP_M_DATA_DSP48E2_U[10]_U_DATA[10])
+                                                      0.059     0.888 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_M_DATA_INST/U_DATA[10]
+                         net (fo=1, routed)           0.000     0.888    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_M_DATA.U_DATA<10>
+    DSP48E2_X2Y16        DSP_ALU (Prop_DSP_ALU_DSP48E2_U_DATA[10]_ALU_OUT[10])
+                                                      0.699     1.587 f  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_ALU_INST/ALU_OUT[10]
+                         net (fo=1, routed)           0.000     1.587    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_ALU.ALU_OUT<10>
+    DSP48E2_X2Y16        DSP_OUTPUT (Prop_DSP_OUTPUT_DSP48E2_ALU_OUT[10]_P[10])
+                                                      0.141     1.728 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product/DSP_OUTPUT_INST/P[10]
+                         net (fo=1, routed)           1.372     3.100    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/tmp_product_n_146
+    SLICE_X37Y39         FDRE                                         r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/buff0_reg[10]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.140     0.140    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.027     0.167 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           1.247     1.414    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                      0.644     2.058 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.228     2.286    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.024     2.310 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       2.008     4.318    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/ap_clk
+    SLICE_X37Y39         FDRE                                         r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_210u_s_fu_422/stream_gemv_210u_Block_entry9_proc_U0/mul_32s_9ns_32_3_1_U580/buff0_reg[10]/C
+
+
+
+
+
+Min Delay Paths
+--------------------------------------------------------------------------------------
+Slack:                    inf
+  Source:                 Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_A_B_DATA_INST/B2_DATA[5]
+                            (internal pin)
+  Destination:            Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/buff0_reg[5]/D
+                            (rising edge-triggered cell FDRE clocked by clk_out1_Ultra96_Design_q3_clk_wiz_0  {rise@0.000ns fall@2.000ns period=4.000ns})
+  Path Group:             (none)
+  Path Type:              Hold (Min at Fast Process Corner)
+  Data Path Delay:        0.362ns  (logic 0.250ns (69.061%)  route 0.112ns (30.939%))
+  Logic Levels:           5  (DSP_ALU=1 DSP_M_DATA=1 DSP_MULTIPLIER=1 DSP_OUTPUT=1 DSP_PREADD_DATA=1)
+  Clock Uncertainty:      0.142ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE
+    Total System Jitter     (TSJ):    0.050ns
+    Discrete Jitter          (DJ):    0.097ns
+    Phase Error              (PE):    0.087ns
+  Clock Net Delay (Destination): 1.241ns (routing 0.591ns, distribution 0.650ns)
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+    DSP48E2_X1Y12        DSP_A_B_DATA                 0.000     0.000 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_A_B_DATA_INST/B2_DATA[5]
+                         net (fo=1, routed)           0.000     0.000    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_A_B_DATA.B2_DATA<5>
+    DSP48E2_X1Y12        DSP_PREADD_DATA (Prop_DSP_PREADD_DATA_DSP48E2_B2_DATA[5]_B2B1[5])
+                                                      0.020     0.020 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_PREADD_DATA_INST/B2B1[5]
+                         net (fo=1, routed)           0.000     0.020    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_PREADD_DATA.B2B1<5>
+    DSP48E2_X1Y12        DSP_MULTIPLIER (Prop_DSP_MULTIPLIER_DSP48E2_B2B1[5]_U[5])
+                                                      0.075     0.095 f  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_MULTIPLIER_INST/U[5]
+                         net (fo=1, routed)           0.000     0.095    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_MULTIPLIER.U<5>
+    DSP48E2_X1Y12        DSP_M_DATA (Prop_DSP_M_DATA_DSP48E2_U[5]_U_DATA[5])
+                                                      0.012     0.107 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_M_DATA_INST/U_DATA[5]
+                         net (fo=1, routed)           0.000     0.107    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_M_DATA.U_DATA<5>
+    DSP48E2_X1Y12        DSP_ALU (Prop_DSP_ALU_DSP48E2_U_DATA[5]_ALU_OUT[5])
+                                                      0.113     0.220 f  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_ALU_INST/ALU_OUT[5]
+                         net (fo=1, routed)           0.000     0.220    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_ALU.ALU_OUT<5>
+    DSP48E2_X1Y12        DSP_OUTPUT (Prop_DSP_OUTPUT_DSP48E2_ALU_OUT[5]_P[5])
+                                                      0.030     0.250 r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product/DSP_OUTPUT_INST/P[5]
+                         net (fo=1, routed)           0.112     0.362    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/tmp_product_n_151
+    SLICE_X20Y28         FDRE                                         r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/buff0_reg[5]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock clk_out1_Ultra96_Design_q3_clk_wiz_0 rise edge)
+                                                      0.000     0.000 r  
+    PS8_X0Y0             PS8                          0.000     0.000 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/PS8_i/PLCLK[0]
+                         net (fo=1, routed)           0.120     0.120    Ultra96_Design_i/zynq_ultra_ps_e_0/inst/pl_clk_unbuffered[0]
+    BUFG_PS_X0Y67        BUFG_PS (Prop_BUFG_PS_I_O)
+                                                      0.018     0.138 r  Ultra96_Design_i/zynq_ultra_ps_e_0/inst/buffer_pl_clk_0.PL_CLK_0_BUFG/O
+                         net (fo=1, routed)           0.785     0.923    Ultra96_Design_i/q3_clk_wiz/inst/clk_in1
+    MMCM_X0Y2            MMCME4_ADV (Prop_MMCM_CLKIN1_CLKOUT0)
+                                                     -0.295     0.628 r  Ultra96_Design_i/q3_clk_wiz/inst/mmcme4_adv_inst/CLKOUT0
+                         net (fo=1, routed)           0.166     0.794    Ultra96_Design_i/q3_clk_wiz/inst/clk_out1_Ultra96_Design_q3_clk_wiz_0
+    BUFGCE_X0Y66         BUFGCE (Prop_BUFCE_BUFGCE_I_O)
+                                                      0.019     0.813 r  Ultra96_Design_i/q3_clk_wiz/inst/clkout1_buf/O
+    X0Y1 (CLOCK_ROOT)    net (fo=68793, routed)       1.241     2.054    Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/ap_clk
+    SLICE_X20Y28         FDRE                                         r  Ultra96_Design_i/gemv_q2k_u96_0/inst/grp_stream_gemv_110u_s_fu_399/stream_gemv_110u_Block_entry9_proc_U0/mul_32s_8ns_32_3_1_U319/buff0_reg[5]/C
+
+
+
+
+
