@@ -62,16 +62,30 @@ open_project $project_file
 # Retain other custom repositories; put this export first. Version 1.1 avoids
 # accidentally selecting a stale Q2/Q3-only version 1.0 in an older repository.
 set repos [get_property ip_repo_paths [current_project]]
-set_property ip_repo_paths [linsert $repos 0 $ip_dir] [current_project]
+set ordered_repos [list $ip_dir]
+foreach repo $repos {
+    if {[file normalize $repo] ne [file normalize $ip_dir]} {lappend ordered_repos $repo}
+}
+set_property ip_repo_paths $ordered_repos [current_project]
 update_ip_catalog -rebuild
 set vlnv xilinx.com:hls:gemv_q2k_u96:1.1
 one [get_ipdefs -all -quiet $vlnv] "Q6 HLS IP ($vlnv); rerun the updated run_hls.tcl if missing"
 set bd_file [one [get_files -quiet */Ultra96_Design.bd] "Ultra96_Design.bd"]
+# Keep plain names/paths across upgrade_ip: it reloads the BD and invalidates
+# Vivado object handles (even Tcl variables holding those handles become null).
+set bd_path [file normalize $bd_file]
 open_bd_design $bd_file
-set ip [one [get_bd_cells -quiet gemv_q2k_u96_0] "gemv_q2k_u96_0"]
-set ps [one [get_bd_cells -quiet zynq_ultra_ps_e_0] "ZynqMP PS"]
+set ip /gemv_q2k_u96_0
+set ps /zynq_ultra_ps_e_0
+one [get_bd_cells -quiet $ip] "gemv_q2k_u96_0"
+one [get_bd_cells -quiet $ps] "ZynqMP PS"
 write_bd_tcl -force [file join $reports before-upgrade.bd.tcl]
 upgrade_ip -vlnv $vlnv [get_bd_cells $ip]
+# Reopen/select the upgraded BD and resolve fresh objects, including the file.
+set bd_file [one [get_files -quiet $bd_path] "upgraded Ultra96_Design.bd"]
+open_bd_design $bd_file
+one [get_bd_cells -quiet $ip] "upgraded gemv_q2k_u96_0"
+one [get_bd_cells -quiet $ps] "ZynqMP PS after upgrade"
 if {[get_property VLNV [get_bd_cells $ip]] ne $vlnv} {error "HLS IP upgrade did not select $vlnv"}
 report_ip_status -file [file join $reports ip-status.rpt]
 
