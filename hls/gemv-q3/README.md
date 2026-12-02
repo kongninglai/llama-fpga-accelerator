@@ -129,6 +129,14 @@ vivado -mode batch -source run_vivado.tcl -tclargs \
 Use a new output directory per run. To try another frequency, change `150` to
 `166.667`; the script logs the actual BD frequency and rejects a discrepancy
 larger than 2%. Clock changes apply to PL0 and all its consumers, not the CPU.
+The supplied PS preset retains explicit divisors: changing only `FREQMHZ` did
+not change its actual 100 MHz clock. The script derives the existing source rate
+from `ACT_FREQMHZ * DIVISOR0 * DIVISOR1`, selects PL0 divisors, and updates the
+cached actual frequency consistently. It preserves the source selection and
+does not retune the shared PLL. For the supplied 1.5 GHz source, 150 MHz uses
+divisors 10 and 1; approximately 166.7 MHz uses 9 and 1. This depends on the
+existing PS actual-frequency/divisor settings accurately describing its source.
+Check the loaded board clock after deploying the new bit/HWH pair.
 
 The script:
 

@@ -30,6 +30,25 @@ proc finished {run} {
         error "$run did not finish successfully: $status. Inspect its runme.log."
     }
 }
+proc choose_pl0_dividers {source_mhz requested_mhz} {
+    set best_error Inf
+    set best {}
+    # Prefer divisor1=1 when equivalent products exist.
+    for {set d1 1} {$d1 <= 63} {incr d1} {
+        for {set d0 1} {$d0 <= 63} {incr d0} {
+            set rate [expr {$source_mhz / double($d0*$d1)}]
+            set error [expr {abs($rate-$requested_mhz)}]
+            if {$error < $best_error} {
+                set best_error $error
+                set best [list $d0 $d1 $rate]
+            }
+        }
+    }
+    if {$best_error > 0.02*$requested_mhz} {
+        error "PL0 source $source_mhz MHz cannot meet $requested_mhz MHz within 2%; closest is [lindex $best 2] MHz"
+    }
+    return $best
+}
 
 if {$argc < 1 || $argc > 5} {
     error "Usage: -tclargs PROJECT.xpr ?HLS_IP_DIR? ?OUTPUT_DIR? ?CLOCK_MHZ? ?JOBS?"
@@ -89,7 +108,30 @@ one [get_bd_cells -quiet $ps] "ZynqMP PS after upgrade"
 if {[get_property VLNV [get_bd_cells $ip]] ne $vlnv} {error "HLS IP upgrade did not select $vlnv"}
 report_ip_status -file [file join $reports ip-status.rpt]
 
-set_property CONFIG.PSU__CRL_APB__PL0_REF_CTRL__FREQMHZ $mhz [get_bd_cells $ps]
+# This project's PS preset retains explicit divisors and ACT_FREQMHZ. Changing
+# only FREQMHZ leaves both the real divisors and propagated clock at 100 MHz.
+# Derive the existing source rate from the actual clock and current divisors;
+# do not retune a shared PLL or switch the whole PS clock wizard mode.
+set clkcfg CONFIG.PSU__CRL_APB__PL0_REF_CTRL
+set old_actual [get_property ${clkcfg}__ACT_FREQMHZ [get_bd_cells $ps]]
+set old_d0 [get_property ${clkcfg}__DIVISOR0 [get_bd_cells $ps]]
+set old_d1 [get_property ${clkcfg}__DIVISOR1 [get_bd_cells $ps]]
+set old_source [get_property ${clkcfg}__SRCSEL [get_bd_cells $ps]]
+if {![string is double -strict $old_actual] || $old_actual <= 0 ||
+    ![string is integer -strict $old_d0] || $old_d0 < 1 || $old_d0 > 63 ||
+    ![string is integer -strict $old_d1] || $old_d1 < 1 || $old_d1 > 63} {
+    error "Invalid existing PL0 clock: actual=$old_actual divisors=$old_d0,$old_d1"
+}
+set source_mhz [expr {$old_actual*$old_d0*$old_d1}]
+lassign [choose_pl0_dividers $source_mhz $mhz] new_d0 new_d1 selected_mhz
+puts "PL0: $old_source source approximately $source_mhz MHz; divisors $old_d0/$old_d1 -> $new_d0/$new_d1"
+# ACT_FREQMHZ is the PS wizard's cached derived value; keep it consistent with
+# the programmed divisors, rather than changing only clock-pin metadata.
+set_property -dict [list \
+    ${clkcfg}__FREQMHZ $mhz \
+    ${clkcfg}__DIVISOR0 $new_d0 \
+    ${clkcfg}__DIVISOR1 $new_d1 \
+    ${clkcfg}__ACT_FREQMHZ [format %.6f $selected_mhz]] [get_bd_cells $ps]
 set pl0 [connected_net $ps/pl_clk0]
 require_same_clock $ip/ap_clk $pl0
 foreach port {saxihp0_fpd_aclk saxihp1_fpd_aclk saxihp2_fpd_aclk saxihp3_fpd_aclk} {
@@ -122,6 +164,11 @@ foreach seg $control_segs {
 }
 validate_bd_design
 save_bd_design
+if {[get_property ${clkcfg}__SRCSEL [get_bd_cells $ps]] ne $old_source ||
+    [get_property ${clkcfg}__DIVISOR0 [get_bd_cells $ps]] != $new_d0 ||
+    [get_property ${clkcfg}__DIVISOR1 [get_bd_cells $ps]] != $new_d1} {
+    error "PS validation changed the selected PL0 source/divisors; inspect the clock configuration"
+}
 set actual_hz [get_property CONFIG.FREQ_HZ [get_bd_pins $ps/pl_clk0]]
 puts "Requested PL0: $mhz MHz; BD reports: $actual_hz Hz"
 if {$actual_hz <= 0 || abs($actual_hz/1.0e6-$mhz) > 0.02*$mhz} {
@@ -130,6 +177,7 @@ if {$actual_hz <= 0 || abs($actual_hz/1.0e6-$mhz) > 0.02*$mhz} {
 write_bd_tcl -force [file join $reports upgraded.bd.tcl]
 set f [open [file join $reports build-settings.txt] w]
 puts $f "Vivado: [version -short]\nProject: $project_file\nIP repo: $ip_dir\nIP: $vlnv\nRequested MHz: $mhz\nBD clock Hz: $actual_hz"
+puts $f "PL0 source: $old_source\nInferred source MHz: $source_mhz\nPL0 divisors: $new_d0 / $new_d1"
 foreach space [get_bd_addr_spaces] {
     puts $f "Address space: $space"
     foreach seg [get_bd_addr_segs -of_objects $space] {
