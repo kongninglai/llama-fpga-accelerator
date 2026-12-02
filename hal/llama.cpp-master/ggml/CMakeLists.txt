@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.14...3.28) # for add_link_options and implicit target directories.
 
 project("ggml" C CXX ASM)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/gemv-q3-defaults.cmake)
 
 ### GGML Version
 set(GGML_VERSION_MAJOR 1)
@@ -148,7 +149,6 @@ message(DEBUG "GGML_NATIVE         : ${GGML_NATIVE}")
 message(DEBUG "GGML_NATIVE_DEFAULT : ${GGML_NATIVE_DEFAULT}")
 message(DEBUG "INS_ENB             : ${INS_ENB}")
 
-option(GGML_CPU_GEMV_Q3 "ggml: experimental Ultra96 Q2_K/Q3_K DMA" OFF)
 option(GGML_CPU_HBM          "ggml: use memkind for CPU HBM" OFF)
 option(GGML_CPU_REPACK       "ggml: use runtime weight conversion of Q4_0 to Q4_X_X" ON)
 option(GGML_CPU_KLEIDIAI     "ggml: use KleidiAI optimized kernels if applicable" OFF)

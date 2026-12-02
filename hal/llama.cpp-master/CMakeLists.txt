@@ -1,5 +1,14 @@
 cmake_minimum_required(VERSION 3.14...3.28) # for add_link_options and implicit target directories.
 project("llama.cpp" C CXX)
+include(${CMAKE_CURRENT_SOURCE_DIR}/ggml/cmake/gemv-q3-defaults.cmake)
+if (GGML_CPU_GEMV_Q3)
+    foreach(setting LLAMA_OPENSSL LLAMA_BUILD_APP LLAMA_BUILD_UI LLAMA_USE_PREBUILT_UI)
+        set(${setting} OFF CACHE BOOL "Ultra96 default: ${setting}")
+    endforeach()
+    foreach(setting LLAMA_BUILD_COMMON LLAMA_BUILD_TOOLS LLAMA_BUILD_SERVER)
+        set(${setting} ON CACHE BOOL "Ultra96 default: ${setting}")
+    endforeach()
+endif()
 include(CheckIncludeFileCXX)
 
 ### llama.cpp version
