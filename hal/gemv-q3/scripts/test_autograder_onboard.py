@@ -130,15 +130,15 @@ def run_logged(command, path, env, cwd=None, limit=None, temp_logs=None):
     print('+', ' '.join(map(str, command)), flush=True)
     held_logs = {}
     interrupted = False
-    with path.open('w') as log:
+    with path.open('wb') as log:
         proc = subprocess.Popen(list(map(str, command)), env=env, cwd=cwd,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, bufsize=1, start_new_session=True)
+                                start_new_session=True)
         def tee():
             for line in proc.stdout:
                 log.write(line)
                 log.flush()
-                print(line, end='', flush=True)
+                print(line.decode('utf-8', errors='replace'), end='', flush=True)
         reader = threading.Thread(target=tee, daemon=True)
         reader.start()
         started = time.monotonic()

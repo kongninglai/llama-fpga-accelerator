@@ -33,12 +33,15 @@ def build_env():
 
 def run(command, log, env):
     print('+', ' '.join(map(str, command)), flush=True)
-    with log.open('w') as out:
+    # Compiler diagnostics may contain source bytes outside UTF-8. Keep the
+    # original log and replace invalid characters only for console display.
+    with log.open('wb') as out:
         with subprocess.Popen(list(map(str, command)), env=env, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True) as proc:
+                              stderr=subprocess.STDOUT) as proc:
             for line in proc.stdout:
-                print(line, end='', flush=True)
                 out.write(line)
+                out.flush()
+                print(line.decode('utf-8', errors='replace'), end='', flush=True)
             rc = proc.wait()
     if rc:
         raise RuntimeError(f'Command failed ({rc}); retained log: {log}')
