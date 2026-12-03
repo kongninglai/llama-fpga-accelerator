@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Cross-build default llama targets and package a local autograder rehearsal."""
+"""Build CLI/server from an existing submission folder and ZIP it for board testing."""
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
 import sys
@@ -12,7 +12,6 @@ import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
 
 
 def sha256(path):
@@ -68,22 +67,64 @@ def check_cache(path):
     return {key: cache[key] for key in expected}
 
 
+def submission_artifacts(source):
+    manifest = json.loads((source / 'submission.json').read_text())
+    if manifest['schema_version'] != 1:
+        raise ValueError('Unsupported submission schema version.')
+    artifacts = []
+    for group, keys in [('bitstream', ('bitstream', 'hwh')), ('kernel', ('module', 'devicetree'))]:
+        for key in keys:
+            name = manifest[group][key + '_path']
+            rel = PurePosixPath(name)
+            if not rel.parts or rel.is_absolute() or '..' in rel.parts or '\\' in name:
+                raise ValueError('Artifact path must be relative to the submission: ' + name)
+            path = source / rel
+            if source not in path.resolve().parents or not path.is_file():
+                raise ValueError('Missing artifact or path outside submission: ' + name)
+            if sha256(path) != manifest[group][key + '_sha256']:
+                raise ValueError('submission.json SHA-256 mismatch: ' + name)
+            artifacts.append(Path(*rel.parts))
+    return artifacts
+
+
+def copy_submission(source, dest, artifacts):
+    def ignore(directory, names):
+        excluded = []
+        for name in names:
+            if name in ('.git', '__pycache__', 'CMakeFiles', 'CMakeCache.txt', '.DS_Store',
+                        'package-sha256.json', 'local-build-logs', 'test-results'):
+                excluded.append(name)
+            elif (Path(directory) / name).is_dir() and (name.startswith('build') or
+                                                      (Path(directory) == source and name == 'bin')):
+                excluded.append(name)
+        return excluded
+    shutil.copytree(source, dest, ignore=ignore, symlinks=True)
+    for p in dest.rglob('*'):
+        if p.is_symlink():
+            raise ValueError('Standalone submission must use regular files, not symlinks: ' + str(p))
+    # Artifacts may intentionally live under a directory named build/.
+    for rel in artifacts:
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / rel, dest / rel)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('submission', type=Path, help='existing standalone llama folder with submission.json')
     parser.add_argument('toolchain', type=Path)
     parser.add_argument('zip_path', type=Path, help='new output ZIP; existing files are not overwritten')
     parser.add_argument('--cmake', default='/usr/bin/cmake')
     parser.add_argument('--jobs', type=int, default=8)
-    parser.add_argument('--hardware', type=Path,
-                        default=REPO / 'hls/gemv-q3/impl-q6/200hls-at-250mhz-v31-retry')
-    parser.add_argument('--module', type=Path, default=REPO / 'hal/gemv-q3/q3_drv.ko')
-    parser.add_argument('--dtbo', type=Path, default=REPO / 'hal/gemv-q3/build/gemv-q3.dtbo')
     args = parser.parse_args()
+    submitted = args.submission.resolve()
     output, toolchain = args.zip_path.resolve(), args.toolchain.resolve()
+    if not (submitted / 'CMakeLists.txt').is_file() or not (submitted / 'submission.json').is_file():
+        parser.error('Submission folder must contain CMakeLists.txt and submission.json at its root.')
     if output.exists() or not toolchain.is_file() or args.jobs < 1:
         parser.error('Use a new ZIP path, an existing toolchain file and positive job count.')
-    if REPO in output.parents:
-        parser.error('Place the ZIP outside the development repository so previous packages/logs are not staged.')
+    if submitted in output.parents:
+        parser.error('Place the ZIP outside the submission folder to avoid packaging previous ZIPs/logs.')
+    artifacts = submission_artifacts(submitted)
     cmake = shutil.which(args.cmake)
     if not cmake:
         parser.error('CMake not found; use --cmake /path/to/cmake (>= 3.18).')
@@ -95,9 +136,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='q3-rehearsal-', dir='/tmp') as temp:
         work = Path(temp)
         source, build = work / 'submission', work / 'build'
-        run([sys.executable, HERE / 'stage_submission.py', source,
-             '--hardware', args.hardware.resolve(), '--module', args.module.resolve(),
-             '--dtbo', args.dtbo.resolve()], logs / 'stage.log', env)
+        copy_submission(submitted, source, artifacts)
+        # Check the snapshot too, in case artifacts changed during copying.
+        submission_artifacts(source)
         # Only the normal cross toolchain is passed. All feature choices come from source.
         run([cmake, '-S', source, '-B', build, '-DCMAKE_TOOLCHAIN_FILE=' + str(toolchain)],
             logs / 'configure.log', env)
@@ -112,10 +153,15 @@ def main():
             if header[:6] != b'\x7fELF\x02\x01' or int.from_bytes(header[18:20], 'little') != 183:
                 raise RuntimeError(f'{binary} is not little-endian ELF64 AArch64')
             shutil.copy2(binary, source / 'bin' / name)
-        shutil.copy2(HERE / 'test_autograder_onboard.py', source / 'test_autograder_onboard.py')
+        for helper in (HERE / 'test_autograder_onboard.py',
+                       source / 'accelerator/hal/gemv-q3/scripts/test_autograder_onboard.py'):
+            if helper.is_file():
+                shutil.copy2(helper, source / 'test_autograder_onboard.py')
+                break
         shutil.copytree(logs, source / 'local-build-logs')
         (source / 'local-build-logs/defaults.json').write_text(json.dumps(defaults, indent=2) + '\n')
         shutil.copy2(toolchain, source / 'local-build-logs/toolchain.cmake.txt')
+        submission_artifacts(source)
         # Integrity inventory is separate from the course's submission.json schema.
         inventory = {p.relative_to(source).as_posix(): sha256(p)
                      for p in sorted(source.rglob('*')) if p.is_file()}
@@ -133,5 +179,5 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         sys.exit(str(exc))

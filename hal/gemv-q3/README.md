@@ -563,29 +563,38 @@ The two scripts below test default build/runtime behavior. They do not add
 parameters, or runtime `GGML_*` overrides. They clear inherited feature overrides
 in child processes so a previous profiling shell cannot change the test.
 
-On the course build server, from the development repository root:
+Copy `build_autograder_zip.py` anywhere on the course build server (including
+inside the submission folder). It takes an existing standalone submission;
+no development repository, Git checkout or `stage_submission.py` is required:
 
 ```sh
-python3 hal/gemv-q3/scripts/build_autograder_zip.py \
+python3 build_autograder_zip.py \
+  /misc/scratch/kl38888/submission-gemv-q3 \
   /home/projects/gerstl/ece382m/ultra96_toolchain.cmake \
-  ../q3-rehearsal-01.zip
+  /misc/scratch/kl38888/q3-rehearsal-01.zip
 ```
 
-This requires Python 3, Git and CMake >= 3.18 (`/usr/bin/cmake` by default;
+This requires Python 3 and CMake >= 3.18 (`/usr/bin/cmake` by default;
 `--cmake` selects another executable). It creates a fresh source snapshot and
 out-of-tree build in `/tmp`, configures with only the normal toolchain argument,
 and builds `llama-cli` and `llama-server`. It checks the CMake cache for the
 expected defaults and the binaries for ARM64 ELF. `--jobs` controls build
 parallelism, default 8. Temporary build/source trees are removed after the run;
-stage/configure/build logs remain beside the ZIP in `q3-rehearsal-01.logs/`.
-Use a new ZIP/log name outside the development repository for each build.
+configure/build logs remain beside the ZIP in `q3-rehearsal-01.logs/`.
+Use a new ZIP/log name outside the submission folder for each build.
+The original submission is unchanged. Old build directories, caches and root
+`bin/` are excluded; CLI/server are freshly built. Artifacts listed in
+`submission.json` are preserved even if they live under `build/`.
 
 The ZIP contains the standalone llama source, `bin/llama-cli`, `bin/llama-server`,
-the selected bitstream and HWH, existing `q3_drv.ko` and `gemv-q3.dtbo`, HLS/driver
-sources and reports, loader, board test script, `submission.json`, build logs,
-and a package checksum inventory. Hardware defaults to
-`200hls-at-250mhz-v31-retry`. Optional `--hardware`, `--module`, and `--dtbo`
-select different already-built artifacts. This script does not rebuild HLS,
+the bitstream/HWH/module/DTBO listed in the input `submission.json`, source
+files present in that submission, build logs, and a package checksum inventory.
+All four artifact hashes are checked against `submission.json` before building.
+The onboard test helper is copied if found beside the build script or inside
+the submission; otherwise use the separately supplied onboard script. The
+submission must contain `accelerator/hal/gemv-q3/load.py` for that deployment
+script to work (the staged submission already includes it).
+This script does not rebuild HLS,
 Vivado, the kernel module or DTBO. The model and course benchmark suite remain
 separate board inputs; the model hash must match `submission.json`.
 
@@ -637,5 +646,6 @@ The benchmark is interrupted after 1800 seconds. Ctrl-C also stops the harness;
 cleanup targets only the server executable from this new extraction directory.
 The module and overlay remain loaded for inspection. Do not rerun deployment
 over an active accelerator; return to a clean boot for the next deployment.
-After source changes, rebuild and create a new ZIP. The previously staged
-`submission-gemv-q3` folder is a snapshot and is not updated by these scripts.
+After source changes, update the submission folder and create a new ZIP.
+The script builds exactly the supplied submission snapshot; changes only in
+the development repository will not be included automatically.
