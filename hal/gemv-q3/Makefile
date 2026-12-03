@@ -7,7 +7,8 @@ CROSS_COMPILE ?=
 APP_CC ?= $(CROSS_COMPILE)gcc
 CFLAGS ?= -O2 -g -std=c11 -Wall -Wextra -Werror -ffp-contract=off
 .PHONY: all app module overlay
-all: app
+# Native board defaults: build every deployment artifact without extra variables.
+all: module app overlay
 app: build/q3_test
 build:
 	mkdir -p $@

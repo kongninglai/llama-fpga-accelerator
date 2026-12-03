@@ -1,6 +1,6 @@
-# Native Q2_K/Q3_K Ultra96 HAL
+# Native Q2_K/Q3_K/Q6_K Ultra96 HAL
 
-This is the software counterpart of `hls/gemv-q3/src/gemv_q2k_u96.cpp`. It is a new, opt-in implementation, not a reproduction of the unavailable software that produced 9.59 tok/s. Board correctness and throughput still need to be established. No local compilation or board testing was performed during implementation.
+This is the software counterpart of `hls/gemv-q3/src/gemv_q2k_u96.cpp`. Fresh Linux ARM64 llama builds enable this backend by default. It is not a reproduction of the original software that produced 9.59 tok/s. Board correctness and throughput still need to be established. No local compilation or board testing was performed during implementation.
 
 The driver pins immutable model pages once, creates a 64-bit page table of DMA addresses, and retains the mappings until the session closes. Weights stay in their native Q2_K/Q3_K layouts; they are not copied into a large coherent arena. Activations and page tables use coherent allocations. Output uses cacheable streaming DMA with explicit ownership synchronization, falling back to coherent allocation if necessary. A large CMA boot reservation is therefore not required by this design. Long-term pins still consume RAM and can fail; llama falls back for matrices it cannot register.
 
@@ -206,7 +206,7 @@ On the board, using the prepared headers for the **running** kernel:
 ```bash
 cd /opt/llama-fpga-accelerator/hal/gemv-q3
 make app
-make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE= KCFLAGS=-fno-stack-protector
+make module
 ```
 
 On the server, rebuild llama with the existing toolchain:
@@ -281,7 +281,7 @@ module normally and insert the new module with your existing parameter values.
 Do not reprogram the FPGA or remove the overlay for this driver-only update.
 
 ```bash
-make module KDIR=/lib/modules/$(uname -r)/build ARCH=arm64 CROSS_COMPILE= KCFLAGS=-fno-stack-protector
+make module
 sudo rmmod q3_drv
 sudo insmod ./q3_drv.ko
 ```
@@ -442,3 +442,200 @@ expect PL0 approximately 100 MHz (divisors 15/1), not 200 MHz. This checks the P
 reference, not MMCM lock or a measured accelerator clock. Matching file hashes
 alone do not prove the runtime clock was configured correctly. No bitstream or
 module rebuild is needed for this loader fix.
+
+## Bottleneck study on the 200 MHz build
+
+Load the known 200 MHz bit/HWH pair with the updated loader, stop other FPGA/UIO
+clients, and set the required CPU frequency to 299999 kHz. Use the same binaries,
+model, driver and CPU affinity for every hardware comparison. First run
+`taskset -c 0 ./llama-bins/test-gemv-q3` to validate the loaded hardware. No new
+C/C++ test program or driver rebuild is required if these profiling-capable
+binaries are already installed.
+
+From `hal/gemv-q3` on the board, run the short profiling package:
+
+```bash
+# In a root Bash shell; source these again if sudo cleared the XRT environment.
+source /etc/profile.d/pynq_venv.sh
+source /etc/profile.d/xrt_setup.sh
+env Q3_ITERATIONS=10 Q3_TOKENS=8 Q3_REPEATS=2 Q3_PROMPT_TOKENS=32 \
+  bash scripts/profile_bottlenecks.sh \
+  ./build/q3_test ./llama-bins/llama-bench \
+  /home/lab1/models/LFM2.5-350M.i1-Q3_K_S.gguf \
+  /opt/llama-fpga-accelerator/hls/gemv-q3/impl/Ultra96_Design_wrapper.hwh \
+  /tmp/q3-200mhz-profile-01
+```
+
+If using `llama-bins-nof`, substitute that binary path. The suite requires
+`llama-bench`, not the separate course `benchmark.py` harness. If necessary build
+`llama-bench` on the server using the same build directory/toolchain as the server
+binary; do not compare differently configured llama builds. This suite contains
+multiple model loads, CPU runs and validation, so allow time for it to finish.
+`Q3_PERF=1` also enables the existing optional perf sampling/statistics collection.
+It requires an installed working perf tool; collection failures are saved in logs.
+No CPU clock, module parameter, kernel configuration, overlay or bitstream is
+changed by the profiling scripts.
+
+The workflow does the following:
+
+1. Checks CPU frequency and reads the PS reference via PYNQ. Reads MMCM parameters
+   from the supplied HWH and requires approximately 200 MHz calculated output.
+   This assumes the HWH matches the loaded bitstream; it is not a live MMCM-output
+   measurement. Records input hashes and repeats the clock check at the end.
+2. Runs Q2/Q3/Q6 microbenchmarks with warmup excluded from CSVs. Small shapes expose
+   fixed per-job overhead; 8193-row shapes exercise tiling. The 4608x1024 and
+   1152x4096 cases have identical weight byte counts per format but different
+   output sizes and activation lengths. Their differences are diagnostic, not a
+   perfectly isolated measurement of one stage. Scalar validation remains enabled.
+3. Runs CPU-only, Q2/Q3-only and Q2/Q3/Q6 decode comparisons, plus separate
+   instrumented and validation runs using the existing board profiler.
+4. Runs CPU/FPGA prompt-processing tests separately (pp32 by default), with
+   microbatch 1 and one CPU thread. Both clean speed and instrumented results
+   are saved. This is synthetic prompt throughput, not the course quality score.
+5. Writes `summary.txt` and `bottlenecks.txt` with stage fractions, microbenchmark
+   mean/median/max ioctl time per GEMV, effective payload bandwidth, slow FPGA
+   matrices and matched CPU/FPGA time per matrix call.
+
+Inspect these files first:
+
+| File | What it answers |
+|---|---|
+| `bottlenecks.txt` | Which shapes/matrices and stages consume time? |
+| `summary.txt` | Which graph operations and fallback reasons dominate? |
+| `llama/*-speed/bench.json` | Clean decode throughput; compare CPU, Q23 and Q236 |
+| `prompt-*-speed/bench.json` | Clean prompt throughput |
+| `llama/fpga-profile/*.tensors.csv` | Registration, quantization, completed calls and total matrix time |
+| `llama/fpga-profile/*.jobs.csv` | Input/output copies, programming, wait and ioctl wall per tile |
+| `llama/before/q3-driver-parameters.txt` | Confirm cache_output and registration settings |
+| `clock-*.json`, `artifacts.sha256` | Clock assumptions and artifact identity |
+
+High wait time requires further HLS analysis: it includes compute, DDR/page-table
+stalls, AXI backpressure and CPU polling overhead. It is not an AXI cycle counter.
+High output-copy time suggests testing cacheable output and reducing rows/jobs;
+high quantization/input-copy time suggests activation reuse across related jobs.
+Low offload coverage means registration/fallback should be addressed first.
+Use existing operation CSVs or optional perf to identify attention/convolution
+CPU costs. Instrumented times include profiling overhead and llama warmup; only
+`*-speed` results should be quoted as throughput. Stage totals are nested; never
+add kernel_total or ioctl wall on top of their component times.
+
+For HLS analysis, prefer the **exact preserved 200 MHz project** corresponding to
+the deployed artifact. Collect `solution1/syn/report`, `solution1/sim/report`, the
+HLS log and Dataflow Viewer profiling from its co-simulation. Inspect `sum_rows`,
+`scale_blocks`, `dot_blocks`, fetch/merge and frame processing for final II,
+latency and FIFO stalls. Match the Vivado post-route timing/utilization reports.
+The optional `scripts/profile_hls.tcl` now defaults to 5 ns and the correct
+`xczu3eg-sbva484-1-i` part; it resynthesizes current source and is therefore a
+separate experiment, not automatically the hardware currently on the board.
+
+For 200/250 MHz A/B comparisons, reload each matching bit/HWH pair between suites
+and use new output directories (`Q3_EXPECT_MHZ=250` for the 250 MHz check). Repeat
+in 200-250-200 order with the same binaries/model. Passing timing or a higher
+clock does not imply better throughput; compare HLS II and measured wait time.
+Send the entire result directory plus exact-build HLS/Vivado reports for analysis.
+
+## Classroom submission review
+
+See [the submission review](../llama.cpp-master/docs/backend/gemv-q3-submission.md)
+for no-flag defaults, the selected 250 MHz hardware, kernel requirements and
+remaining board checks. Plain native `make` now builds the module, test program
+and DTBO; `make app`, `make module` and `make overlay` remain available separately.
+Use prepared headers for the running kernel. Cross compilation still needs a
+kernel tree/compiler (or the normal llama CMake toolchain); it needs no additional
+accelerator-specific options.
+
+Stage a new standalone llama submission from the development repository root:
+
+```sh
+python3 hal/gemv-q3/scripts/stage_submission.py ../submission-gemv-q3
+```
+
+The script defaults to `200hls-at-250mhz-v31-retry` and the profiled LFM2.5 Q3_K_S
+model. It copies existing binaries, hashes them, and writes the course example's
+`submission.json` structure. It never compiles or pushes. The supplied kernel
+binary still needs to match the grader's running kernel. Validate the generated
+JSON against the official schema before submitting.
+
+## Local autograder rehearsal ZIP
+
+The two scripts below test default build/runtime behavior. They do not add
+`-DGGML_*`, `-DLLAMA_*`, server acceleration flags, `--server-args`, module
+parameters, or runtime `GGML_*` overrides. They clear inherited feature overrides
+in child processes so a previous profiling shell cannot change the test.
+
+On the course build server, from the development repository root:
+
+```sh
+python3 hal/gemv-q3/scripts/build_autograder_zip.py \
+  /home/projects/gerstl/ece382m/ultra96_toolchain.cmake \
+  ../q3-rehearsal-01.zip
+```
+
+This requires Python 3, Git and CMake >= 3.18 (`/usr/bin/cmake` by default;
+`--cmake` selects another executable). It creates a fresh source snapshot and
+out-of-tree build in `/tmp`, configures with only the normal toolchain argument,
+and builds `llama-cli` and `llama-server`. It checks the CMake cache for the
+expected defaults and the binaries for ARM64 ELF. `--jobs` controls build
+parallelism, default 8. Temporary build/source trees are removed after the run;
+stage/configure/build logs remain beside the ZIP in `q3-rehearsal-01.logs/`.
+Use a new ZIP/log name outside the development repository for each build.
+
+The ZIP contains the standalone llama source, `bin/llama-cli`, `bin/llama-server`,
+the selected bitstream and HWH, existing `q3_drv.ko` and `gemv-q3.dtbo`, HLS/driver
+sources and reports, loader, board test script, `submission.json`, build logs,
+and a package checksum inventory. Hardware defaults to
+`200hls-at-250mhz-v31-retry`. Optional `--hardware`, `--module`, and `--dtbo`
+select different already-built artifacts. This script does not rebuild HLS,
+Vivado, the kernel module or DTBO. The model and course benchmark suite remain
+separate board inputs; the model hash must match `submission.json`.
+
+Copy the ZIP and `hal/gemv-q3/scripts/test_autograder_onboard.py` to the board.
+On a clean original PYNQ boot, with no old accelerator module/overlay loaded,
+one CPU online, and its frequency already set to 299999 kHz:
+
+```sh
+sudo /usr/local/share/pynq-venv/bin/python3 ./test_autograder_onboard.py \
+  /home/xilinx/q3-rehearsal-01.zip \
+  /home/lab1/models/LFM2.5-350M.i1-Q3_K_S.gguf \
+  /home/lab1/llama-bench/benchmark.py \
+  /opt/q3-rehearsal-01
+```
+
+Use the real uploaded ZIP/script locations. The destination must not exist.
+The PYNQ virtual environment must also have the benchmark's Python dependencies;
+the existing benchmark directory must contain its data files.
+
+The board script checks paths/checksums/model/CPU settings before deployment,
+sources the installed PYNQ/XRT setup for the loader subprocess, programs the
+bit/HWH, applies the DTBO, and installs the driver with plain `insmod <path>`.
+It verifies the loaded module defaults. It uses the existing `load.py` deployment
+path; the private autograder's implementation of FPGA loading is not available
+here, so this is a rehearsal of the documented contract, not an identical copy
+of that infrastructure. CPU/boot settings are not changed automatically.
+
+The actual benchmark invocation is exactly:
+
+```sh
+python3 /home/lab1/llama-bench/benchmark.py \
+  --llama-server /opt/q3-rehearsal-01/bin/llama-server \
+  --model /home/lab1/models/LFM2.5-350M.i1-Q3_K_S.gguf
+```
+
+The unmodified harness supplies its own normal server arguments. Its default
+thread count comes from `os.cpu_count()`, which is why a board with extra online
+CPUs is rejected instead of masking the problem with `--threads` or `taskset`.
+The CLI is packaged for manual use; the suite tests the actual server binary.
+
+Results are in `/opt/q3-rehearsal-01/test-results/`: `benchmark.log`, preserved
+`llama-server-*.log`, loader output, driver defaults, CPU snapshots, elapsed time
+and dmesg. Temporary server logs are preserved without modifying benchmark.py.
+No validation/profile variables are enabled. Check the scores and server logs
+for nonzero registrations/completions, `validate=off`, `profile=off`, and
+`stopped=0`; a zero harness exit status alone does not establish correctness.
+
+The benchmark is interrupted after 1800 seconds. Ctrl-C also stops the harness;
+cleanup targets only the server executable from this new extraction directory.
+The module and overlay remain loaded for inspection. Do not rerun deployment
+over an active accelerator; return to a clean boot for the next deployment.
+After source changes, rebuild and create a new ZIP. The previously staged
+`submission-gemv-q3` folder is a snapshot and is not updated by these scripts.

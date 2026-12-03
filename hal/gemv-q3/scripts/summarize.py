@@ -15,7 +15,7 @@ def main():
             if isinstance(entries, dict):
                 entries = [entries]
             for item in entries:
-                print(f"{file.parent.name}: tg{item.get('n_gen')} {item.get('avg_ts', '?')} tok/s, std={item.get('stddev_ts', '?')}")
+                print(f"{file.parent.name}: pp{item.get('n_prompt')} tg{item.get('n_gen')} {item.get('avg_ts', '?')} tok/s, std={item.get('stddev_ts', '?')}")
         except (ValueError, TypeError):
             print(f'{file}: cannot parse benchmark output; inspect stderr')
     totals = defaultdict(lambda: defaultdict(float))

@@ -389,14 +389,26 @@ static const cmd_params cmd_params_defaults = {
     /* n_pg                 */ {},
     /* n_depth              */ { 0 },
     /* n_batch              */ { 2048 },
+#ifdef GGML_Q3_BOARD_DEFAULTS
+    /* n_ubatch             */ { 1 },
+#else
     /* n_ubatch             */ { 512 },
+#endif
     /* type_k               */ { GGML_TYPE_F16 },
     /* type_v               */ { GGML_TYPE_F16 },
+#ifdef GGML_Q3_BOARD_DEFAULTS
+    /* n_threads            */ { 1 },
+#else
     /* n_threads            */ { common_cpu_get_num_math() },
+#endif
     /* cpu_mask             */ { "0x0" },
     /* cpu_strict           */ { false },
     /* poll                 */ { 50 },
+#ifdef GGML_Q3_BOARD_DEFAULTS
+    /* n_gpu_layers         */ { 0 },
+#else
     /* n_gpu_layers         */ { -1 },
+#endif
     /* n_cpu_moe            */ { 0 },
     /* split_mode           */ { LLAMA_SPLIT_MODE_LAYER },
     /* load_mode            */ { LLAMA_LOAD_MODE_AUTO },

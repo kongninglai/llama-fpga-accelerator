@@ -1,6 +1,6 @@
-# Ultra96 Q2_K/Q3_K GEMV
+# Ultra96 Q2_K/Q3_K/Q6_K GEMV
 
-This private-fork integration uses `hal/gemv-q3` and the native page-table accelerator in `hls/gemv-q3/src`. It is opt-in at build time (`GGML_CPU_GEMV_Q3=ON`). In that build, acceleration is enabled by default at runtime, with validation off. Builds without this option retain normal CPU behavior.
+This private-fork integration uses `hal/gemv-q3` and the native page-table accelerator in `hls/gemv-q3/src`. A fresh Linux ARM64 build enables `GGML_CPU_GEMV_Q3` by default. Acceleration is enabled at runtime, with validation and profiling off. Other target platforms default to normal CPU behavior.
 
 See the [HAL instructions](../../../gemv-q3/README.md) for the driver, DT overlay, loader, manual cross-compilation, hardware correctness tests, profiling scripts and measurement limitations.
 
@@ -18,7 +18,7 @@ taskset -c 0 env GGML_GEMV_Q3=1 GGML_Q3_VALIDATE=first \
     -b 128 -ub 1 -c 512 -p 'Hello' -n 32
 ```
 
-The hook accelerates normal single-vector `MUL_MAT` with registered immutable native Q2_K/Q3_K CPU weights and F32/Q8_K activations. It retains CPU fallback for other cases. Numerical validation is off by default; use `GGML_Q3_VALIDATE=first` or `all` to enable it. Registration does not convert weights or allocate a model-sized coherent arena. Model storage must not change while registered. Only one model/session uses the device; inference must use one CPU thread.
+The hook accelerates normal single-vector `MUL_MAT` with registered immutable native Q2_K/Q3_K/Q6_K CPU weights and F32/Q8_K activations. It retains CPU fallback for other cases. Numerical validation is off by default; use `GGML_Q3_VALIDATE=first` or `all` to enable it. Registration does not convert weights or allocate a model-sized coherent arena. Model storage must not change while registered. Only one model/session uses the device; inference must use one CPU thread.
 
 `GGML_Q3_PROFILE=/existing/directory/prefix` writes per-session tensor, job, fallback and operation CSVs. Operator timing also works with `GGML_GEMV_Q3=0`. Use the HAL `profile_board.sh` script for matched CPU/FPGA runs and keep validation/profiling out of reported throughput runs. Hardware-only `test-gemv-q3` is built with tests enabled but is not automatically run by CTest.
 
@@ -65,7 +65,7 @@ On the course build server, a normal fresh build is sufficient:
 ```bash
 cmake -S /path/to/submitted/llama.cpp-master -B /path/to/new-build \
   -DCMAKE_TOOLCHAIN_FILE=/home/projects/gerstl/ece382m/ultra96_toolchain.cmake
-cmake --build /path/to/new-build --target llama-server --parallel 8
+cmake --build /path/to/new-build --target llama-cli llama-server --parallel 8
 ```
 
 Use the course's supported CMake/compiler toolchain (CLI asset helpers require
@@ -85,3 +85,5 @@ The bundled `q3_hal.c`, `q3_hal.h` and `q3_abi.h` are copies of `hal/gemv-q3`'s
 userspace HAL and ABI. When changing the driver ABI or HAL later, update both
 copies together. The bundled files are the ones used by every llama build,
 including builds launched by `scripts/build_llama.sh`.
+
+See [the submission review](gemv-q3-submission.md) for packaging, no-flag driver installation and the remaining board checks. `llama-bench` now also defaults to one thread, microbatch size 1 and GPU layers 0 in this build.
